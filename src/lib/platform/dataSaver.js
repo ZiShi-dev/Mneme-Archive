@@ -59,10 +59,10 @@ export function getMeteredNetworkLimits(settings = getRuntimeSettings()) {
 export function readerImageBudgetForFlag(metered) {
   if (metered) {
     return {
-      initialWindow: 2,
-      unlockBatch: 1,
-      eagerPreloadPages: 0,
-      highPriorityCount: 1,
+      initialWindow: 4,
+      unlockBatch: 2,
+      eagerPreloadPages: 2,
+      highPriorityCount: 2,
       catalogPriorityCount: 1,
       catalogLazyCoverFrom: 2,
     };

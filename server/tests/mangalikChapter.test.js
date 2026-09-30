@@ -77,6 +77,13 @@ test("assertMangaLikImageUrl allows tempsolo CDN chapter images", () => {
   assert.equal(url, "https://tempsolo.mangalik.net/manga/arb5/data/x/image-01.jpg");
 });
 
+test("assertMangaLikImageUrl allows ssolo manga2 CDN chapter images", () => {
+  const url = assertMangaLikImageUrl(
+    "https://ssolo.mangalik.net/manga2/arb4/data/manga_x/33cf163afa2221e60a36228dba1ca3c2/01.jpg",
+  );
+  assert.match(url, /ssolo\.mangalik\.net\/manga2\//);
+});
+
 test("assertMangaLikImageUrl allows io CDN covers", () => {
   const url = assertMangaLikImageUrl("https://io.mangalik.net/wp-content/uploads/2024/01/cover.jpg");
   assert.equal(url, "https://io.mangalik.net/wp-content/uploads/2024/01/cover.jpg");

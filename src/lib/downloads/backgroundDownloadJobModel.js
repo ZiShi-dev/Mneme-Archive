@@ -1,3 +1,4 @@
+import { sortChaptersAsc } from "./chapterDownloadRange.js";
 import { buildDownloadId } from "./downloadsModel.js";
 
 export const BACKGROUND_JOB_STATUSES = Object.freeze([
@@ -34,6 +35,17 @@ function normalizeItem(item) {
   };
 }
 
+function normalizeChapterAttempts(raw) {
+  if (!raw || typeof raw !== "object") return {};
+  const next = {};
+  for (const [url, count] of Object.entries(raw)) {
+    const value = Number(count);
+    if (!url || !Number.isFinite(value) || value <= 0) continue;
+    next[String(url)] = Math.min(20, Math.floor(value));
+  }
+  return next;
+}
+
 export function normalizeBackgroundJob(job) {
   if (!job?.id || !job?.item) return null;
   const item = normalizeItem(job.item);
@@ -58,6 +70,11 @@ export function normalizeBackgroundJob(job) {
     failedUrls: [...failedUrls],
     pendingUrls,
     status,
+    pausedReason: job.pausedReason === "user" || job.pausedReason === "app_background"
+      ? job.pausedReason
+      : null,
+    retriedFailed: Boolean(job.retriedFailed),
+    chapterAttempts: normalizeChapterAttempts(job.chapterAttempts),
     createdAt: Number(job.createdAt) || Date.now(),
     updatedAt: Number(job.updatedAt) || Date.now(),
   };
@@ -73,17 +90,33 @@ export function normalizeBackgroundDownloadQueue(raw) {
   };
 }
 
+export function collectCompletedChapterUrls(item) {
+  return (item?.chapters || [])
+    .filter((chapter) => chapter.status === "complete")
+    .map((chapter) => chapter.url);
+}
+
 export function buildBackgroundJob(item, chapters = []) {
+  return buildBackgroundJobWithProgress(item, chapters, { completedUrls: [] });
+}
+
+export function buildBackgroundJobWithProgress(item, chapters = [], { completedUrls = [] } = {}) {
   const normalizedItem = normalizeItem(item);
-  const normalizedChapters = chapters.map(normalizeChapter).filter(Boolean);
+  const normalizedChapters = sortChaptersAsc(chapters.map(normalizeChapter).filter(Boolean));
   if (!normalizedItem || !normalizedChapters.length) return null;
+  const completed = new Set(
+    Array.isArray(completedUrls) ? completedUrls.filter(Boolean) : [],
+  );
   const now = Date.now();
   return normalizeBackgroundJob({
     id: buildDownloadId(normalizedItem.sourceId, normalizedItem.url),
     item: normalizedItem,
     chapters: normalizedChapters,
-    completedUrls: [],
+    completedUrls: normalizedChapters
+      .map((chapter) => chapter.url)
+      .filter((url) => completed.has(url)),
     failedUrls: [],
+    retriedFailed: false,
     status: "running",
     createdAt: now,
     updatedAt: now,

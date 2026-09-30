@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { configureFlareSolverr, getFlareSolverrConfig } from "../lib/flareSolverrConfig.js";
+import { configureFlareSolverr } from "../lib/flareSolverrConfig.js";
 import { fetchHtmlViaFlareSolverr, fetchImageViaFlareSolverr, isFlareProxyUrl, requireFlareSolverrHtml, tryFlareSolverrHtml } from "../lib/flareSolverr.js";
 import {
   BUILTIN_FLARESOLVERR_URL,

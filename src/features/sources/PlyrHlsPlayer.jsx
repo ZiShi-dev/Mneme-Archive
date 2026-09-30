@@ -93,7 +93,7 @@ export function PlyrHlsPlayer({
   const { t } = useI18n();
   const plyrOptions = useMemo(
     () => getPlyrOptions(t, customChrome),
-    [t, src, customChrome],
+    [t, customChrome],
   );
   const resolvedLoadingLabel = loadingLabel || t("reader.stream.loading");
   const plyrApiRef = useRef(null);

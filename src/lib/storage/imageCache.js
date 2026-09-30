@@ -5,10 +5,12 @@ import {
   ALLOWED_IMAGE_TYPES,
   IMAGE_CACHE_DIR,
   MAX_IMAGE_BYTES,
-  MAX_IMAGE_CACHE_BYTES,
-  MAX_IMAGE_CACHE_ENTRIES,
+  MAX_IMAGE_CACHE_BYTES_NATIVE,
+  MAX_IMAGE_CACHE_BYTES_WEB,
+  MAX_IMAGE_CACHE_ENTRIES_NATIVE,
+  MAX_IMAGE_CACHE_ENTRIES_WEB,
 } from "./constants";
-import { dbQuery, dbRun, isNativeStorage } from "./database";
+import { dbQuery, dbRun, isNativeStorage, openDatabase } from "./database";
 import {
   extensionForContentType,
   isAllowedImageUrl,
@@ -110,18 +112,18 @@ async function listPinnedNativeKeys() {
 
 async function pinNativeCacheKeys(cacheKeys, downloadId) {
   if (!downloadId || !cacheKeys.length) return;
-  for (const cacheKey of cacheKeys) {
-    if (!cacheKey) continue;
+  await Promise.all(cacheKeys.map(async (cacheKey) => {
+    if (!cacheKey) return;
     await dbRun(
       "INSERT OR REPLACE INTO image_cache_pins (cache_key, download_id) VALUES (?, ?)",
       [cacheKey, downloadId],
     );
-  }
+  }));
 }
 
 async function listNativePinnedEntries(downloadId) {
   const result = await dbQuery(
-    `SELECT p.cache_key, c.local_path
+    `SELECT p.cache_key, c.local_path, c.size_bytes
      FROM image_cache_pins p
      LEFT JOIN image_cache c ON c.cache_key = p.cache_key
      WHERE p.download_id = ?`,
@@ -205,6 +207,34 @@ async function removeNativeFile(localPath) {
   }
 }
 
+function getImageCacheLimits() {
+  if (isNativeStorage()) {
+    return {
+      maxBytes: MAX_IMAGE_CACHE_BYTES_NATIVE,
+      maxEntries: MAX_IMAGE_CACHE_ENTRIES_NATIVE,
+    };
+  }
+  return {
+    maxBytes: MAX_IMAGE_CACHE_BYTES_WEB,
+    maxEntries: MAX_IMAGE_CACHE_ENTRIES_WEB,
+  };
+}
+
+function sumEntryBytes(entries) {
+  return entries.reduce((sum, entry) => sum + Number(entry.size_bytes || entry.sizeBytes || 0), 0);
+}
+
+async function deleteNativeCacheFile(entry) {
+  revokeObjectUrl(entry.cache_key);
+  await deleteNativeCacheEntry(entry.cache_key);
+  await removeNativeFile(entry.local_path);
+}
+
+async function deletePinnedNativeCacheFile(entry) {
+  await dbRun("DELETE FROM image_cache_pins WHERE cache_key = ?", [entry.cache_key]);
+  await deleteNativeCacheFile(entry);
+}
+
 function validateFetchedImage(contentType, sizeBytes) {
   const normalized = (contentType || "").split(";")[0].trim().toLowerCase();
   if (!ALLOWED_IMAGE_TYPES.has(normalized)) {
@@ -216,53 +246,154 @@ function validateFetchedImage(contentType, sizeBytes) {
   return normalized;
 }
 
+let nativeEvictionTimer = null;
+let webEvictionTimer = null;
+let evictionSuspended = 0;
+
+/** Bloque l'éviction pendant un téléchargement manga (évite de supprimer des images non encore épinglées). */
+export function suspendImageCacheEviction() {
+  evictionSuspended += 1;
+}
+
+export function resumeImageCacheEviction() {
+  evictionSuspended = Math.max(0, evictionSuspended - 1);
+  if (evictionSuspended === 0) {
+    void flushImageCacheEviction().catch(() => {});
+  }
+}
+
+function isEvictionSuspended() {
+  return evictionSuspended > 0;
+}
+
+function scheduleNativeEviction() {
+  if (!isNativeStorage() || isEvictionSuspended()) return;
+  if (nativeEvictionTimer) return;
+  nativeEvictionTimer = setTimeout(() => {
+    nativeEvictionTimer = null;
+    if (isEvictionSuspended()) return;
+    void evictNativeIfNeeded().catch(() => {});
+  }, 300);
+}
+
+function scheduleWebEviction() {
+  if (typeof indexedDB === "undefined" || isEvictionSuspended()) return;
+  if (webEvictionTimer) return;
+  webEvictionTimer = setTimeout(() => {
+    webEvictionTimer = null;
+    if (isEvictionSuspended()) return;
+    void evictWebIfNeeded().catch(() => {});
+  }, 300);
+}
+
+export async function flushImageCacheEviction() {
+  if (nativeEvictionTimer) {
+    clearTimeout(nativeEvictionTimer);
+    nativeEvictionTimer = null;
+  }
+  if (webEvictionTimer) {
+    clearTimeout(webEvictionTimer);
+    webEvictionTimer = null;
+  }
+  if (isEvictionSuspended()) return;
+  if (isNativeStorage()) {
+    await evictNativeIfNeeded();
+  } else if (typeof indexedDB !== "undefined") {
+    await evictWebIfNeeded();
+  }
+}
+
 async function evictNativeIfNeeded() {
+  const { maxBytes, maxEntries } = getImageCacheLimits();
   const pinnedKeys = await listPinnedNativeKeys();
-  const entries = (await listNativeCacheEntries()).filter((entry) => !pinnedKeys.has(entry.cache_key));
-  let totalBytes = entries.reduce((sum, entry) => sum + Number(entry.size_bytes || 0), 0);
   const allEntries = await listNativeCacheEntries();
-  const pinnedBytes = allEntries
+  const unpinned = allEntries
+    .filter((entry) => !pinnedKeys.has(entry.cache_key))
+    .sort((left, right) => Number(left.fetched_at || 0) - Number(right.fetched_at || 0));
+  const pinned = allEntries
     .filter((entry) => pinnedKeys.has(entry.cache_key))
-    .reduce((sum, entry) => sum + Number(entry.size_bytes || 0), 0);
-  let evictableCount = entries.length;
-  while (
-    (evictableCount + pinnedKeys.size > MAX_IMAGE_CACHE_ENTRIES
-      || totalBytes + pinnedBytes > MAX_IMAGE_CACHE_BYTES)
-    && evictableCount > 0
-  ) {
-    const oldest = entries.shift();
+    .sort((left, right) => Number(left.fetched_at || 0) - Number(right.fetched_at || 0));
+
+  let totalEntries = allEntries.length;
+  let totalBytes = sumEntryBytes(allEntries);
+
+  while ((totalEntries > maxEntries || totalBytes > maxBytes) && unpinned.length > 0) {
+    const oldest = unpinned.shift();
     if (!oldest) break;
-    revokeObjectUrl(oldest.cache_key);
-    await deleteNativeCacheEntry(oldest.cache_key);
-    await removeNativeFile(oldest.local_path);
+    await deleteNativeCacheFile(oldest);
+    totalEntries -= 1;
     totalBytes -= Number(oldest.size_bytes || 0);
-    evictableCount -= 1;
+  }
+
+  while ((totalEntries > maxEntries || totalBytes > maxBytes) && pinned.length > 0) {
+    const oldest = pinned.shift();
+    if (!oldest) break;
+    pinnedKeys.delete(oldest.cache_key);
+    await deletePinnedNativeCacheFile(oldest);
+    totalEntries -= 1;
+    totalBytes -= Number(oldest.size_bytes || 0);
   }
 }
 
 async function evictWebIfNeeded() {
-  const entries = (await listWebCacheEntries())
-    .filter((entry) => !entry.pinnedBy)
-    .sort((a, b) => (a.fetchedAt || 0) - (b.fetchedAt || 0));
-  let totalBytes = entries.reduce((sum, entry) => sum + Number(entry.sizeBytes || 0), 0);
+  const { maxBytes, maxEntries } = getImageCacheLimits();
   const allEntries = await listWebCacheEntries();
-  const pinnedBytes = allEntries
+  const unpinned = allEntries
+    .filter((entry) => !entry.pinnedBy)
+    .sort((left, right) => (left.fetchedAt || 0) - (right.fetchedAt || 0));
+  const pinned = allEntries
     .filter((entry) => entry.pinnedBy)
-    .reduce((sum, entry) => sum + Number(entry.sizeBytes || 0), 0);
-  let evictableCount = entries.length;
-  const pinnedCount = allEntries.filter((entry) => entry.pinnedBy).length;
-  while (
-    (evictableCount + pinnedCount > MAX_IMAGE_CACHE_ENTRIES
-      || totalBytes + pinnedBytes > MAX_IMAGE_CACHE_BYTES)
-    && evictableCount > 0
-  ) {
-    const oldest = entries.shift();
+    .sort((left, right) => (left.fetchedAt || 0) - (right.fetchedAt || 0));
+
+  let totalEntries = allEntries.length;
+  let totalBytes = sumEntryBytes(allEntries);
+
+  while ((totalEntries > maxEntries || totalBytes > maxBytes) && unpinned.length > 0) {
+    const oldest = unpinned.shift();
     if (!oldest) break;
     revokeObjectUrl(oldest.cacheKey);
     await deleteWebCacheEntry(oldest.cacheKey);
+    totalEntries -= 1;
     totalBytes -= Number(oldest.sizeBytes || 0);
-    evictableCount -= 1;
   }
+
+  while ((totalEntries > maxEntries || totalBytes > maxBytes) && pinned.length > 0) {
+    const oldest = pinned.shift();
+    if (!oldest) break;
+    revokeObjectUrl(oldest.cacheKey);
+    await deleteWebCacheEntry(oldest.cacheKey);
+    totalEntries -= 1;
+    totalBytes -= Number(oldest.sizeBytes || 0);
+  }
+}
+
+async function confirmNativeCacheReady(cacheKey, retries = 6) {
+  for (let attempt = 0; attempt < retries; attempt += 1) {
+    const entry = await getNativeCacheEntry(cacheKey);
+    if (entry?.local_path && await fileExists(entry.local_path)) {
+      return entry;
+    }
+    if (attempt < retries - 1) {
+      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+    }
+  }
+  return null;
+}
+
+async function countReadyNativePins(cacheKeys) {
+  let pinned = 0;
+  let missing = 0;
+  let sizeBytes = 0;
+  for (const cacheKey of cacheKeys) {
+    const entry = await confirmNativeCacheReady(cacheKey);
+    if (entry) {
+      pinned += 1;
+      sizeBytes += Number(entry.size_bytes || 0);
+    } else {
+      missing += 1;
+    }
+  }
+  return { pinned, missing, sizeBytes };
 }
 
 async function readNativeCachedUri(cacheKey, entry) {
@@ -298,25 +429,29 @@ async function writeNativeCache(cacheKey, sourceId, remoteUrl, buffer, contentTy
     sizeBytes: buffer.byteLength,
     fetchedAt: Date.now(),
   });
-  await evictNativeIfNeeded();
+  scheduleNativeEviction();
   return nativeDisplayUri(localPath);
 }
 
-async function writeWebCache(cacheKey, sourceId, remoteUrl, buffer, contentType) {
-  const blob = new Blob([buffer], { type: contentType });
-  await writeWebCacheEntry({
-    cacheKey,
-    sourceId,
-    remoteUrl,
-    blob,
-    contentType,
-    sizeBytes: buffer.byteLength,
-    fetchedAt: Date.now(),
-  });
-  await evictWebIfNeeded();
-  const objectUrl = URL.createObjectURL(blob);
-  memoryObjectUrls.set(cacheKey, objectUrl);
-  return objectUrl;
+export async function readCachedImageDisplayUrl(sourceId, remoteUrl) {
+  if (String(remoteUrl || "").startsWith("data:image/")) return remoteUrl;
+  if (!isAllowedImageUrl(remoteUrl)) return null;
+
+  const cacheKey = await buildImageCacheKey(sourceId, remoteUrl);
+  if (!cacheKey) return null;
+  if (memoryObjectUrls.has(cacheKey)) {
+    return memoryObjectUrls.get(cacheKey);
+  }
+
+  if (isNativeStorage()) {
+    const cached = await getNativeCacheEntry(cacheKey);
+    return readNativeCachedUri(cacheKey, cached);
+  }
+  if (typeof indexedDB !== "undefined") {
+    const cached = await readWebCacheEntry(cacheKey);
+    return readWebCachedUri(cacheKey, cached);
+  }
+  return null;
 }
 
 export async function resolveCachedImage(sourceId, remoteUrl, fetchImage) {
@@ -325,7 +460,10 @@ export async function resolveCachedImage(sourceId, remoteUrl, fetchImage) {
     throw new Error(t("errors.imageUrlNotAllowed"));
   }
 
-  const cacheKey = await sha256Hex(`${sourceId}|${remoteUrl}`);
+  const cacheKey = await buildImageCacheKey(sourceId, remoteUrl);
+  if (!cacheKey) {
+    throw new Error(t("errors.imageUrlNotAllowed"));
+  }
   if (memoryObjectUrls.has(cacheKey)) {
     return memoryObjectUrls.get(cacheKey);
   }
@@ -349,10 +487,13 @@ export async function resolveCachedImage(sourceId, remoteUrl, fetchImage) {
 
   revokeObjectUrl(cacheKey);
   const objectUrl = URL.createObjectURL(new Blob([buffer], { type: contentType }));
-  memoryObjectUrls.set(cacheKey, objectUrl);
 
   if (isNativeStorage()) {
     await writeNativeCache(cacheKey, sourceId, remoteUrl, buffer, contentType);
+    const entry = await confirmNativeCacheReady(cacheKey);
+    const uri = await readNativeCachedUri(cacheKey, entry);
+    if (uri) return uri;
+    memoryObjectUrls.set(cacheKey, objectUrl);
     return objectUrl;
   }
   if (typeof indexedDB !== "undefined") {
@@ -365,56 +506,125 @@ export async function resolveCachedImage(sourceId, remoteUrl, fetchImage) {
       sizeBytes: buffer.byteLength,
       fetchedAt: Date.now(),
     });
-    await evictWebIfNeeded();
+    scheduleWebEviction();
     return objectUrl;
   }
 
   return objectUrl;
 }
 
+/**
+ * Vérifie que toutes les images sont épinglées ; retélécharge les manquantes si besoin.
+ */
+export async function ensurePinnedImagesForDownload(sourceId, remoteUrls, downloadId, refetchMissing) {
+  if (!downloadId || !Array.isArray(remoteUrls) || !remoteUrls.length) {
+    return { pinned: 0, missing: 0, sizeBytes: 0 };
+  }
+
+  let last = await pinCachedImages(sourceId, remoteUrls, downloadId);
+  for (let pass = 0; pass < 4 && last.missing > 0; pass += 1) {
+    if (typeof refetchMissing === "function") {
+      for (const remoteUrl of remoteUrls) {
+        const single = await pinCachedImages(sourceId, [remoteUrl], downloadId);
+        if (single.missing > 0) {
+          await refetchMissing(remoteUrl);
+          await pinCachedImages(sourceId, [remoteUrl], downloadId);
+        }
+      }
+    }
+    if (pass < 3) {
+      await new Promise((resolve) => setTimeout(resolve, 180 * (pass + 1)));
+    }
+    last = await pinCachedImages(sourceId, remoteUrls, downloadId);
+    if (last.missing === 0) break;
+  }
+  return last;
+}
+
 export async function pinCachedImages(sourceId, remoteUrls, downloadId) {
-  if (!downloadId || !Array.isArray(remoteUrls) || !remoteUrls.length) return;
+  if (!downloadId || !Array.isArray(remoteUrls) || !remoteUrls.length) {
+    return { pinned: 0, missing: 0 };
+  }
   const cacheKeys = [];
   for (const remoteUrl of remoteUrls) {
     const cacheKey = await buildImageCacheKey(sourceId, remoteUrl);
     if (cacheKey) cacheKeys.push(cacheKey);
   }
-  if (!cacheKeys.length) return;
+  if (!cacheKeys.length) return { pinned: 0, missing: remoteUrls.length };
 
   if (isNativeStorage()) {
+    await openDatabase();
     await pinNativeCacheKeys(cacheKeys, downloadId);
-    return;
+    const counts = await countReadyNativePins(cacheKeys);
+    return {
+      pinned: counts.pinned,
+      missing: counts.missing + (remoteUrls.length - cacheKeys.length),
+      sizeBytes: counts.sizeBytes,
+    };
   }
   if (typeof indexedDB !== "undefined") {
+    let pinned = 0;
+    let missing = 0;
+    let sizeBytes = 0;
     for (const cacheKey of cacheKeys) {
       const entry = await readWebCacheEntry(cacheKey);
-      if (!entry) continue;
+      if (!entry) {
+        missing += 1;
+        continue;
+      }
       await writeWebCacheEntry({ ...entry, pinnedBy: downloadId });
+      pinned += 1;
+      sizeBytes += Number(entry.sizeBytes || entry.blob?.size || 0);
     }
+    return { pinned, missing: missing + (remoteUrls.length - cacheKeys.length), sizeBytes };
   }
+  return { pinned: 0, missing: remoteUrls.length, sizeBytes: 0 };
 }
 
 export async function deletePinnedImagesForDownload(downloadId) {
   if (!downloadId) return;
 
+  const sourceId = String(downloadId).split("::")[0] || "";
+
   if (isNativeStorage()) {
     const rows = await listNativePinnedEntries(downloadId);
     for (const row of rows) {
+      const entry = await getNativeCacheEntry(row.cache_key);
       revokeObjectUrl(row.cache_key);
       await deleteNativeCacheEntry(row.cache_key);
       if (row.local_path) await removeNativeFile(row.local_path);
+      if (entry?.source_id && entry?.remote_url) {
+        await invalidateSourceImageMemory(entry.source_id, entry.remote_url);
+      }
     }
     await dbRun("DELETE FROM image_cache_pins WHERE download_id = ?", [downloadId]);
-    return;
-  }
-
-  if (typeof indexedDB !== "undefined") {
+  } else if (typeof indexedDB !== "undefined") {
     const entries = await listWebCacheEntries();
     for (const entry of entries) {
       if (entry.pinnedBy !== downloadId) continue;
       revokeObjectUrl(entry.cacheKey);
+      if (entry.sourceId && entry.remoteUrl) {
+        await invalidateSourceImageMemory(entry.sourceId, entry.remoteUrl);
+      }
       await deleteWebCacheEntry(entry.cacheKey);
     }
+  }
+
+  if (sourceId) {
+    await invalidateSourceImageMemory(sourceId);
+  }
+}
+
+async function invalidateSourceImageMemory(sourceId, remoteUrl) {
+  try {
+    const { clearSourceImageUrlCache, invalidateSourceImageUrl } = await import("../../features/sources/sourceApi.js");
+    if (remoteUrl) {
+      invalidateSourceImageUrl(sourceId, remoteUrl);
+      return;
+    }
+    clearSourceImageUrlCache(sourceId);
+  } catch {
+    // Module client indisponible (tests Node).
   }
 }
 
@@ -435,4 +645,5 @@ export async function clearImageCache() {
     const entries = await listWebCacheEntries();
     await Promise.all(entries.map((entry) => deleteWebCacheEntry(entry.cacheKey)));
   }
+  await invalidateSourceImageMemory();
 }

@@ -18,3 +18,19 @@ test("mapPool runs mapper with limited concurrency", async () => {
   assert.deepEqual(results, [2, 4, 6, 8, 10, 12]);
   assert.equal(maxActive, 2);
 });
+
+test("mapPool stops scheduling new work after a failure and still waits for in-flight tasks", async () => {
+  const started = [];
+  const items = [1, 2, 3, 4];
+
+  await assert.rejects(
+    () => mapPool(items, 1, async (value) => {
+      started.push(value);
+      if (value === 2) throw new Error("fail");
+      return value;
+    }),
+    /fail/,
+  );
+
+  assert.deepEqual(started, [1, 2]);
+});

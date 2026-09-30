@@ -1,4 +1,4 @@
-/* Nuit — noir pur (#000), accent violet réservé aux CTA, chrome en gris */
+/* Nuit — noir pur (#000), accents et CTA en gris */
 
 html[data-theme="nuit"],
 html[data-theme="nuit"] .app-shell,
@@ -6,44 +6,62 @@ html[data-theme="nuit"] .app-shell.app-shell--dark,
 [data-theme="nuit"],
 [data-theme="nuit"] .app-shell,
 .app-shell--nuit {
-  --nuit-accent: #a78bfa;
-  --nuit-accent-warm: #c4b5fd;
-  --nuit-icon: #b3b3b3;
-  --nuit-icon-active: #e8e8e8;
-  --nuit-icon-muted: #737373;
+  /* Palette grise (un seul endroit à modifier) */
+  --nuit-black: #000000;
+  --nuit-gray-950: #0a0a0a;
+  --nuit-gray-900: #111111;
+  --nuit-gray-850: #141414;
+  --nuit-gray-800: #1a1a1a;
+  --nuit-gray-700: #242424;
+  --nuit-gray-600: #2a2a2a;
+  --nuit-gray-500: #333333;
+  --nuit-gray-400: #404040;
+  --nuit-gray-350: #3a3a3a;
+  --nuit-gray-300: #737373;
+  --nuit-gray-200: #a3a3a3;
+  --nuit-gray-100: #b3b3b3;
+  --nuit-gray-50: #e8e8e8;
+  --nuit-white: #f5f5f5;
+
+  --nuit-accent: var(--nuit-gray-100);
+  --nuit-accent-warm: var(--nuit-gray-50);
+  --nuit-icon: var(--nuit-gray-100);
+  --nuit-icon-active: var(--nuit-gray-50);
+  --nuit-icon-muted: var(--nuit-gray-300);
   --brand: var(--nuit-accent);
   --brand-warm: var(--nuit-accent-warm);
-  --bg: #000000;
-  --surface: #000000;
-  --surface-raised: #0a0a0a;
-  --text: #f5f5f5;
-  --text-muted: #a3a3a3;
-  --border: #2a2a2a;
-  --success: #63d39b;
-  --manga: #e89ab8;
-  --novel: #d8b56a;
-  --anime: #8b7fd6;
-  --film: #c4b5fd;
+  --bg: var(--nuit-black);
+  --surface: var(--nuit-black);
+  --surface-raised: var(--nuit-gray-950);
+  --text: var(--nuit-white);
+  --text-muted: var(--nuit-gray-200);
+  --border: var(--nuit-gray-600);
+  --success: var(--nuit-gray-100);
+  --manga: var(--nuit-gray-100);
+  --novel: var(--nuit-gray-50);
+  --anime: var(--nuit-gray-200);
+  --film: var(--nuit-gray-50);
   --ink: var(--text);
   --muted: var(--text-muted);
-  --disabled: #6b6b6b;
+  --disabled: var(--nuit-gray-300);
   --paper: var(--bg);
   --white: var(--surface);
-  --outer: #000000;
-  --outside: #0a0a0a;
+  --outer: var(--nuit-black);
+  --outside: var(--nuit-gray-950);
   --line: var(--border);
   --green: var(--nuit-accent);
-  --green-dark: #0a0a0a;
+  --green-dark: var(--nuit-gray-950);
   --green-bright: var(--nuit-accent);
   --green-soft: #121212;
   --stamp: var(--nuit-accent-warm);
-  --favorite: var(--manga);
+  --favorite: var(--nuit-gray-100);
   --indigo: var(--nuit-icon-muted);
   --gold: var(--nuit-accent-warm);
   --moon-white: var(--text);
   --shadow: 0 22px 64px rgba(0, 0, 0, .5);
   --cta: var(--nuit-accent);
-  --cta-text: #000000;
+  --cta-text: var(--nuit-black);
+  --danger: var(--nuit-gray-300);
   --sakura: var(--nuit-accent);
   --nadeshiko: var(--nuit-accent);
   --kobai: var(--nuit-accent);
@@ -56,12 +74,11 @@ html[data-theme="nuit"] .app-shell.app-shell--dark,
   --bottom-nav-bg: #000000;
   --bottom-nav-border: #1a1a1a;
   --bottom-nav-shadow: 0 -12px 36px rgba(0, 0, 0, .5);
-  --bottom-nav-inactive: var(--nuit-icon-muted);
-  --bottom-nav-active-bg: color-mix(in srgb, var(--nuit-icon-active) 10%, #000000);
+  --bottom-nav-inactive: var(--nuit-icon);
   --bottom-nav-focus-ring: color-mix(in srgb, var(--nuit-icon-active) 24%, transparent);
   --bottom-nav-halo: color-mix(in srgb, var(--nuit-icon-active) 45%, #000000);
   --bottom-nav-halo-glow: color-mix(in srgb, var(--nuit-icon-muted) 16%, transparent);
-  --bottom-nav-active: var(--nuit-icon-active);
+  --bottom-nav-active: var(--nuit-black);
   --chrome-frame-border: #1a1a1a;
   --chrome-icon-bg: #0a0a0a;
   --chrome-icon-color: var(--nuit-icon);
@@ -77,13 +94,21 @@ html[data-theme="nuit"] .app-shell.app-shell--dark,
   --chrome-button-shadow: color-mix(in srgb, var(--nuit-accent) 28%, transparent);
   --theme-icon-accent: var(--nuit-icon);
   --theme-icon-surface: #0a0a0a;
-  --nuit-ui-surface: #000000;
-  --nuit-ui-surface-raised: #0a0a0a;
-  --nuit-ui-border: #1a1a1a;
-  --nuit-chip-surface: #0a0a0a;
-  --nuit-chip-track-border: #2a2a2a;
-  --nuit-chip-active-bg: #141414;
-  --nuit-chip-active-border: #333333;
+  --nuit-ui-surface: var(--nuit-black);
+  --nuit-ui-surface-raised: var(--nuit-gray-950);
+  --nuit-ui-border: var(--nuit-gray-800);
+  --nuit-chip-surface: var(--nuit-gray-950);
+  --nuit-chip-track-border: var(--nuit-gray-600);
+  --nuit-chip-active-bg: var(--nuit-gray-850);
+  --nuit-chip-active-border: var(--nuit-gray-500);
+  --nuit-primary-gradient: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--nuit-accent) 94%, white),
+    color-mix(in srgb, var(--nuit-accent) 72%, var(--nuit-gray-800))
+  );
+  --nuit-primary-shadow: 0 12px 28px color-mix(in srgb, var(--nuit-accent) 24%, transparent);
+  --nuit-primary-text: var(--nuit-white);
+  --bottom-nav-active-bg: var(--nuit-primary-gradient);
 }
 
 body[data-theme="nuit"] {
@@ -113,13 +138,10 @@ html[data-theme="nuit"] .app-shell {
 [data-theme="nuit"], .app-shell--nuit .button--primary,
 [data-theme="nuit"], .app-shell--nuit .details-hub__primary,
 [data-theme="nuit"], .app-shell--nuit .notify-sheet__done {
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--nuit-accent) 94%, white),
-    color-mix(in srgb, var(--nuit-accent) 72%, #1a1030)
-  );
-  color: var(--cta-text);
+  background: var(--nuit-primary-gradient);
+  color: var(--nuit-primary-text);
   border-color: color-mix(in srgb, var(--nuit-accent) 42%, transparent);
+  box-shadow: var(--nuit-primary-shadow);
 }
 
 [data-theme="nuit"], .app-shell--nuit .filter-pill.active,
@@ -178,7 +200,12 @@ html[data-theme="nuit"] .app-shell {
 }
 
 [data-theme="nuit"], .app-shell--nuit .hero-card {
-  background: linear-gradient(155deg, #000000 0%, #0a0a0a 52%, #111111 100%);
+  background: linear-gradient(
+    155deg,
+    var(--nuit-gray-950) 0%,
+    var(--nuit-gray-900) 52%,
+    var(--nuit-gray-850) 100%
+  );
   border: 1px solid var(--nuit-ui-border);
   box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
 }
@@ -303,7 +330,7 @@ html[data-theme="nuit"] .app-shell {
   box-shadow: inset 0 0 0 1px #2a2a2a;
 }
 
-/* Boutons secondaires (pas le violet CTA) */
+/* Boutons secondaires */
 .app-shell--nuit.app-shell--dark .button--dark,
 [data-theme="nuit"] .app-shell--dark .button--dark {
   background: #141414;
@@ -336,37 +363,45 @@ html[data-theme="nuit"] .app-shell {
 
 [data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.is-active,
 [data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.active,
-[data-theme="nuit"], .app-shell--nuit .bottom-nav button.active {
-  color: var(--nuit-icon-active);
+[data-theme="nuit"], .app-shell--nuit .bottom-nav button.active,
+[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.is-active .bottom-nav__label,
+[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.active .bottom-nav__label,
+[data-theme="nuit"], .app-shell--nuit .bottom-nav button.active .bottom-nav__label {
+  color: var(--nuit-black);
 }
 
 [data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.is-active::before,
 [data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.active::before,
 [data-theme="nuit"], .app-shell--nuit .bottom-nav button.active::before {
-  background: color-mix(in srgb, var(--nuit-icon-active) 8%, #000000);
-  box-shadow: none;
+  opacity: 1;
+  background: var(--nuit-primary-gradient);
+  box-shadow: var(--nuit-primary-shadow);
 }
 
-[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.is-active > svg,
-[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.active > svg,
-[data-theme="nuit"], .app-shell--nuit .bottom-nav button.active > svg,
 [data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.is-active .bottom-nav__icon-wrap > svg,
 [data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.active .bottom-nav__icon-wrap > svg,
 [data-theme="nuit"], .app-shell--nuit .bottom-nav button.active .bottom-nav__icon-wrap > svg {
-  color: var(--nuit-icon-active);
+  color: var(--nuit-black);
   filter: none;
 }
 
-[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab:not(.is-active):not(.active) > svg,
-[data-theme="nuit"], .app-shell--nuit .bottom-nav button:not(.active) > svg,
 [data-theme="nuit"], .app-shell--nuit .bottom-nav__tab:not(.is-active):not(.active) .bottom-nav__icon-wrap > svg,
 [data-theme="nuit"], .app-shell--nuit .bottom-nav button:not(.active) .bottom-nav__icon-wrap > svg {
+  color: var(--nuit-icon);
+}
+
+[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab:not(.is-active):not(.active) .bottom-nav__label,
+[data-theme="nuit"], .app-shell--nuit .bottom-nav button:not(.active) .bottom-nav__label {
   color: var(--nuit-icon-muted);
 }
 
 [data-theme="nuit"], .app-shell--nuit .bottom-nav__tab:not(.is-active):not(.active):hover,
-[data-theme="nuit"], .app-shell--nuit .bottom-nav button:not(.active):hover {
-  color: var(--nuit-icon);
+[data-theme="nuit"], .app-shell--nuit .bottom-nav button:not(.active):hover,
+[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab:not(.is-active):not(.active):hover .bottom-nav__label,
+[data-theme="nuit"], .app-shell--nuit .bottom-nav button:not(.active):hover .bottom-nav__label,
+[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab:not(.is-active):not(.active):hover .bottom-nav__icon-wrap > svg,
+[data-theme="nuit"], .app-shell--nuit .bottom-nav button:not(.active):hover .bottom-nav__icon-wrap > svg {
+  color: var(--nuit-icon-active);
 }
 
 /* ── Accueil : icônes & accents en gris ── */
@@ -438,13 +473,25 @@ html[data-theme="nuit"] .app-shell {
   color: var(--nuit-icon-muted);
 }
 
-/* ── Accueil : neutraliser tous les accents violet ── */
+/* ── Accueil : accents gris ── */
+
+.app-shell--nuit .screen--home .content .home-hero-panel .hero-card--continue,
+[data-theme="nuit"] .screen--home .content .home-hero-panel .hero-card--continue,
+.app-shell--nuit .screen--home .content .home-hero-panel .hero-card--empty,
+[data-theme="nuit"] .screen--home .content .home-hero-panel .hero-card--empty {
+  background: linear-gradient(
+    155deg,
+    var(--nuit-gray-900) 0%,
+    var(--nuit-gray-850) 48%,
+    var(--nuit-gray-800) 100%
+  );
+}
 
 .app-shell--nuit .screen--home .content .hero-card__glow,
 [data-theme="nuit"] .screen--home .content .hero-card__glow {
   background:
-    radial-gradient(90% 80% at 100% 0%, color-mix(in srgb, var(--nuit-icon-muted) 7%, transparent), transparent 62%),
-    radial-gradient(70% 60% at 0% 100%, color-mix(in srgb, var(--nuit-icon-muted) 4%, transparent), transparent 58%);
+    radial-gradient(90% 80% at 100% 0%, color-mix(in srgb, var(--nuit-icon-muted) 12%, transparent), transparent 62%),
+    radial-gradient(70% 60% at 0% 100%, color-mix(in srgb, var(--nuit-icon-muted) 8%, transparent), transparent 58%);
 }
 
 .app-shell--nuit.app-shell--dark .screen--home .content .hero-card__pill,
@@ -509,11 +556,49 @@ html[data-theme="nuit"] .app-shell {
 [data-theme="nuit"], .app-shell--nuit .setting-row__icon,
 [data-theme="nuit"], .app-shell--nuit .preload-sheet__toggle-icon,
 [data-theme="nuit"], .app-shell--nuit .preload-sheet__wifi-icon,
-[data-theme="nuit"], .app-shell--nuit .notification-icon,
+[data-theme="nuit"], .app-shell--nuit .notification-icon {
+  color: var(--nuit-black);
+  background: var(--nuit-primary-gradient);
+  border: 0;
+  box-shadow: var(--nuit-primary-shadow);
+}
+
+[data-theme="nuit"], .app-shell--nuit .setting-row__icon svg,
+[data-theme="nuit"], .app-shell--nuit .preload-sheet__toggle-icon svg,
+[data-theme="nuit"], .app-shell--nuit .preload-sheet__wifi-icon svg,
+[data-theme="nuit"], .app-shell--nuit .notification-icon svg {
+  color: var(--nuit-black);
+  background: transparent;
+  box-shadow: none;
+}
+
 [data-theme="nuit"], .app-shell--nuit .accessible-search__icon {
   color: var(--nuit-icon);
-  background: #0a0a0a;
-  border: 1px solid #242424;
+  background: var(--nuit-gray-950);
+  border: 1px solid var(--nuit-gray-700);
+}
+
+[data-theme="nuit"], .app-shell--nuit .settings-page .setting-row > svg:last-child,
+[data-theme="nuit"], .app-shell--nuit .settings-page .setting-row__chevron {
+  color: var(--nuit-icon-muted);
+}
+
+[data-theme="nuit"], .app-shell--nuit .settings-page .settings-group {
+  border-color: var(--nuit-gray-600);
+  background: var(--nuit-gray-950);
+}
+
+[data-theme="nuit"], .app-shell--nuit .settings-page .settings-profile {
+  border-color: var(--nuit-gray-600);
+  background: var(--nuit-gray-950);
+}
+
+[data-theme="nuit"], .app-shell--nuit .settings-page .settings-group-title {
+  color: var(--nuit-icon-muted);
+}
+
+[data-theme="nuit"], .app-shell--nuit .settings-page .setting-row {
+  border-bottom-color: var(--nuit-gray-800);
 }
 
 [data-theme="nuit"], .app-shell--nuit .accessible-search:focus-within {
@@ -843,7 +928,7 @@ html[data-theme="nuit"] .app-shell {
   background: #141414;
 }
 
-/* ── Popups & feuilles : chrome gris (CTA violet conservé) ── */
+/* ── Popups & feuilles : chrome gris ── */
 
 .app-shell--nuit :is(
   .notify-sheet,
@@ -1149,5 +1234,219 @@ html[data-theme="nuit"] .app-shell {
 [data-theme="nuit"] .catalog-source-picker__search .accessible-search__icon,
 [data-theme="nuit"] .management-source-picker .accessible-search__icon {
   color: var(--nuit-icon);
-  background: #141414;
+  background: var(--nuit-gray-850);
+}
+
+/* ── Détails manga / roman : même gris que le bouton « اقرأ » ── */
+
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--novel,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--novel.live-details-hero--reading,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--novel.live-details-hero--cinematic {
+  background: linear-gradient(
+    155deg,
+    var(--nuit-black) 0%,
+    var(--nuit-gray-950) 52%,
+    var(--nuit-gray-900) 100%
+  );
+}
+
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--reading .details-hub__primary,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--reading .details-hub__latest:not(.details-hub__latest--secondary),
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--cinematic .live-details-hero__dock .details-hub__primary,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--cinematic .live-details-hero__dock .details-hub__latest:not(.details-hub__latest--secondary) {
+  background: var(--nuit-primary-gradient);
+  color: var(--nuit-primary-text);
+  border: 0;
+  box-shadow: var(--nuit-primary-shadow);
+}
+
+[data-theme="nuit"], .app-shell--nuit .details-hub__primary-copy small,
+[data-theme="nuit"], .app-shell--nuit .details-hub__primary-copy strong,
+[data-theme="nuit"], .app-shell--nuit .details-hub__primary em,
+[data-theme="nuit"], .app-shell--nuit .details-hub__primary-arrow,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--reading .details-hub__latest-copy small,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--reading .details-hub__latest-copy strong,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--cinematic .live-details-hero__dock .details-hub__latest-copy small,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--cinematic .live-details-hero__dock .details-hub__primary-copy small,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--cinematic .live-details-hero__dock .details-hub__latest-copy strong,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--cinematic .live-details-hero__dock .details-hub__primary-copy strong,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--cinematic .live-details-hero__dock .details-hub__primary em,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--cinematic .live-details-hero__dock .details-hub__primary-arrow {
+  color: color-mix(in srgb, var(--nuit-primary-text) 88%, transparent);
+}
+
+[data-theme="nuit"], .app-shell--nuit .details-hub__primary-copy strong,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--reading .details-hub__latest-copy strong,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--reading .details-hub__primary-copy strong,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--cinematic .live-details-hero__dock .details-hub__latest-copy strong,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--cinematic .live-details-hero__dock .details-hub__primary-copy strong {
+  color: var(--nuit-primary-text);
+}
+
+[data-theme="nuit"], .app-shell--nuit .details-hub__primary-icon,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--reading .details-hub__primary-icon,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--reading .details-hub__latest-icon,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--cinematic .live-details-hero__dock .details-hub__primary-icon,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--cinematic .live-details-hero__dock .details-hub__latest-icon {
+  background: color-mix(in srgb, var(--nuit-primary-text) 16%, transparent);
+  color: var(--nuit-primary-text);
+}
+
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--reading .details-hub__latest--secondary,
+[data-theme="nuit"], .app-shell--nuit .live-details-hero--cinematic .live-details-hero__dock .details-hub__latest--secondary,
+[data-theme="nuit"], .app-shell--nuit .details-hub__download {
+  border-color: var(--nuit-gray-600);
+  background: var(--nuit-gray-950);
+  color: var(--nuit-icon-active);
+}
+
+[data-theme="nuit"], .app-shell--nuit .details-hub__download svg {
+  color: var(--nuit-icon);
+}
+
+[data-theme="nuit"], .app-shell--nuit .details-latest-chapter {
+  border-color: var(--nuit-gray-600);
+  background: var(--nuit-gray-950);
+}
+
+[data-theme="nuit"], .app-shell--nuit .details-latest-chapter > svg {
+  background: var(--nuit-primary-gradient);
+  color: var(--nuit-primary-text);
+}
+
+[data-theme="nuit"], .app-shell--nuit .details-section-heading > strong {
+  background: color-mix(in srgb, var(--nuit-accent) 18%, var(--nuit-gray-950));
+  color: var(--nuit-icon-active);
+}
+
+[data-theme="nuit"], .app-shell--nuit .details-section-heading > svg,
+[data-theme="nuit"], .app-shell--nuit .details-taxonomies .details-section-heading > svg,
+[data-theme="nuit"], .app-shell--nuit .details-related .details-section-heading > svg {
+  color: var(--nuit-icon);
+}
+
+[data-theme="nuit"], .app-shell--nuit .chapter-row__download,
+[data-theme="nuit"], .app-shell--nuit .download-background-banner {
+  border-color: var(--nuit-gray-600);
+  background: var(--nuit-gray-950);
+  color: var(--nuit-icon);
+}
+
+[data-theme="nuit"], .app-shell--nuit .download-background-banner__read,
+[data-theme="nuit"], .app-shell--nuit .confirm-dialog--download .confirm-dialog__confirm {
+  background: var(--nuit-primary-gradient);
+  color: var(--nuit-primary-text);
+  box-shadow: var(--nuit-primary-shadow);
+}
+
+/* ── Téléchargements : tout en gris sur fond #000 ── */
+
+[data-theme="nuit"], .app-shell--nuit .downloads-hero {
+  background: linear-gradient(
+    155deg,
+    var(--nuit-gray-950) 0%,
+    var(--nuit-black) 55%,
+    var(--nuit-gray-900) 100%
+  );
+  border-color: var(--nuit-ui-border);
+}
+
+[data-theme="nuit"], .app-shell--nuit .downloads-hero__glow {
+  background: radial-gradient(circle, color-mix(in srgb, var(--nuit-icon-muted) 12%, transparent), transparent 70%);
+}
+
+[data-theme="nuit"], .app-shell--nuit .downloads-hero__icon {
+  color: var(--nuit-icon);
+  background: var(--nuit-gray-850);
+  border: 1px solid var(--nuit-gray-600);
+}
+
+[data-theme="nuit"], .app-shell--nuit .downloads-hero__stats > span {
+  background: var(--nuit-gray-850);
+  border-color: var(--nuit-gray-600);
+}
+
+[data-theme="nuit"], .app-shell--nuit .downloads-hero__stats svg {
+  color: var(--nuit-icon);
+}
+
+[data-theme="nuit"], .app-shell--nuit .downloads-controls__search {
+  background: var(--nuit-gray-950);
+  border-color: var(--nuit-gray-600);
+}
+
+[data-theme="nuit"], .app-shell--nuit .downloads-controls__search .accessible-search__icon {
+  color: var(--nuit-icon);
+  background: var(--nuit-gray-850);
+}
+
+[data-theme="nuit"], .app-shell--nuit .downloads-controls__reset {
+  background: var(--nuit-gray-850);
+  color: var(--nuit-icon);
+  border-color: var(--nuit-gray-600);
+}
+
+[data-theme="nuit"], .app-shell--nuit .downloads-row {
+  background: var(--nuit-black);
+  border-color: var(--nuit-ui-border);
+}
+
+[data-theme="nuit"], .app-shell--nuit .downloads-row--downloading {
+  border-color: var(--nuit-gray-500);
+}
+
+[data-theme="nuit"], .app-shell--nuit .downloads-row--failed {
+  border-color: var(--nuit-gray-500);
+}
+
+[data-theme="nuit"], .app-shell--nuit .downloads-row__progress-bar {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--nuit-icon-muted) 80%, transparent),
+    var(--nuit-icon)
+  );
+}
+
+[data-theme="nuit"], .app-shell--nuit .downloads-row__chapter-pill--complete,
+[data-theme="nuit"], .app-shell--nuit .downloads-row__chapter-pill--downloading {
+  background: var(--nuit-icon-muted);
+}
+
+[data-theme="nuit"], .app-shell--nuit .downloads-row__chapter-pill--failed {
+  background: var(--nuit-gray-200);
+}
+
+[data-theme="nuit"], .app-shell--nuit .download-detail__summary,
+[data-theme="nuit"], .app-shell--nuit .download-detail__chapter {
+  background: var(--nuit-gray-950);
+  border-color: var(--nuit-gray-600);
+}
+
+[data-theme="nuit"], .app-shell--nuit .download-detail__chapter.is-read,
+[data-theme="nuit"], .app-shell--nuit .download-detail__chapter.is-reading {
+  border-color: var(--nuit-gray-500);
+}
+
+[data-theme="nuit"], .app-shell--nuit .download-detail__read-state.is-read,
+[data-theme="nuit"], .app-shell--nuit .download-detail__read-state.is-reading {
+  color: var(--nuit-icon);
+}
+
+[data-theme="nuit"], .app-shell--nuit .download-detail__read {
+  background: var(--nuit-accent);
+  color: var(--cta-text);
+}
+
+[data-theme="nuit"], .app-shell--nuit .download-detail__control--danger,
+[data-theme="nuit"], .app-shell--nuit .download-detail__delete,
+[data-theme="nuit"], .app-shell--nuit .downloads-row__delete,
+[data-theme="nuit"], .app-shell--nuit .downloads-footer__clear {
+  color: var(--nuit-gray-200);
+  border-color: var(--nuit-gray-600);
+  background: var(--nuit-gray-950);
+}
+
+[data-theme="nuit"], .app-shell--nuit .download-detail__status-icon,
+[data-theme="nuit"], .app-shell--nuit .downloads-row__status-icon {
+  color: var(--nuit-icon);
 }

@@ -1,4 +1,3 @@
-import { Capacitor } from "@capacitor/core";
 import { isChromebookApp } from "../../config/appFlavor.js";
 import { formatFollowNotificationBody } from "../updates/followMessaging.js";
 import { isElectronApp, focusElectronApp } from "../platform/electronApp.js";

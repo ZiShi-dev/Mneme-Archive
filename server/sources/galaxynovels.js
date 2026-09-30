@@ -432,7 +432,7 @@ function buildGalaxyLibraryUrl(ctx, { page = 1, filterPath = "", queryParam = ""
 }
 
 function galaxyLibraryHasMore(html, upstreamPage) {
-  return new RegExp(`library_page=(?:${upstreamPage + 1})(?:[&\"'])`, "i").test(html);
+  return new RegExp(`library_page=(?:${upstreamPage + 1})(?:[&"'])`, "i").test(html);
 }
 
 export function galaxySearchMatches(item, query) {
@@ -828,8 +828,6 @@ export async function handleGalaxyRequest(requestUrl) {
     const { query, valid } = normalizeSearchQuery(requestUrl.searchParams.get("q"));
     if (!valid) return responseJson(200, { items: [] });
     const page = Math.min(Math.max(Number(requestUrl.searchParams.get("page")) || 1, 1), 1000);
-    const genre = requestUrl.searchParams.get("genre")?.trim() || "";
-    const tag = requestUrl.searchParams.get("tag")?.trim() || genre;
     const filterPath = requestUrl.searchParams.get("filterPath")?.trim() || "";
     const queryParam = requestUrl.searchParams.get("queryParam")?.trim() || "";
     const queryValue = requestUrl.searchParams.get("queryValue")?.trim() || "";

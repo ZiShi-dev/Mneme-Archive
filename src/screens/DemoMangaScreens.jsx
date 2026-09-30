@@ -126,7 +126,7 @@ export function Reader({ item, chapter, onBack, setProgress, onSaveProgress }) {
     const saved = getChapterProgress(resolveSourceId(item), activeChapter.url);
     setScrollProgress(saved > 0 && saved < 100 ? saved : 0);
     window.scrollTo(0, 0);
-  }, [chapter, progressKey]);
+  }, [activeChapter.url, chapter, item, progressKey]);
 
   useEffect(() => {
     const updateProgress = () => {
@@ -150,7 +150,7 @@ export function Reader({ item, chapter, onBack, setProgress, onSaveProgress }) {
       setProgress(scrollProgress);
     }, 250);
     return () => clearTimeout(timer);
-  }, [activeChapter, item, onSaveProgress, progressKey, scrollProgress, setProgress]);
+  }, [activeChapter, completedRef, item, onSaveProgress, progressKey, scrollProgress, setProgress]);
 
   const pageEstimate = Math.max(1, Math.round((scrollProgress / 100) * 38));
 

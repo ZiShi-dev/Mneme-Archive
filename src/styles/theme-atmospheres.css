@@ -151,14 +151,14 @@ body[data-theme="lune-neige"] {
 
 .notify-sheet.theme-sheet--gallery.theme-sheet--nuit {
   background:
-    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, #a78bfa 16%, transparent), transparent 58%),
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, #737373 16%, transparent), transparent 58%),
     linear-gradient(180deg, #0a0a0a 0%, #000000 100%);
 }
 
 .notify-sheet.theme-sheet--gallery.theme-sheet--nuit .notify-sheet__done {
-  background: linear-gradient(135deg, #a78bfa, #c4b5fd);
+  background: linear-gradient(135deg, #d4d4d4, #a3a3a3);
   color: #000000;
-  border-color: color-mix(in srgb, #c4b5fd 40%, transparent);
+  border-color: color-mix(in srgb, #e8e8e8 40%, transparent);
 }
 
 .notify-sheet.theme-sheet--gallery.theme-sheet--ink {
@@ -496,7 +496,7 @@ body[data-theme="lune-neige"] {
 }
 
 .theme-selector--gallery > .theme-selector__option--nuit {
-  border-color: rgba(167, 139, 250, 0.28);
+  border-color: rgba(163, 163, 163, 0.28);
   background: linear-gradient(180deg, #141414 0%, #000000 100%);
   color: #f5f5f5;
 }
@@ -988,7 +988,7 @@ body[data-theme="lune-neige"] {
 }
 
 .theme-selector__option--nuit {
-  border-color: color-mix(in srgb, #a78bfa 28%, #242424);
+  border-color: color-mix(in srgb, #737373 28%, #242424);
   color: #f5f5f5;
   background: #000000;
 }
@@ -996,14 +996,14 @@ body[data-theme="lune-neige"] {
 .theme-selector__option--nuit strong { color: #f5f5f5; }
 .theme-selector__option--nuit small { color: #a3a3a3; }
 .theme-selector__option--nuit > svg:first-child {
-  color: #c4b5fd;
-  background: color-mix(in srgb, #a78bfa 18%, #121212);
-  border: 1px solid rgba(196, 181, 253, .14);
+  color: #e8e8e8;
+  background: color-mix(in srgb, #b3b3b3 18%, #121212);
+  border: 1px solid rgba(232, 232, 232, .14);
 }
-.theme-selector__option--nuit > svg:last-child { color: #c4b5fd; }
+.theme-selector__option--nuit > svg:last-child { color: #e8e8e8; }
 .theme-selector__option--nuit.active {
-  border-color: color-mix(in srgb, #c4b5fd 55%, white);
-  box-shadow: 0 0 18px rgba(167, 139, 250, .22), 0 12px 28px rgba(0,0,0,.32);
+  border-color: color-mix(in srgb, #e8e8e8 55%, white);
+  box-shadow: 0 0 18px rgba(163, 163, 163, .22), 0 12px 28px rgba(0,0,0,.32);
 }
 
 .theme-selector__option--paper {

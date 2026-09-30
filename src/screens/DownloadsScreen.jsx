@@ -1,150 +1,83 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
-  ChevronLeft,
   Clapperboard,
   Download,
   HardDrive,
-  LoaderCircle,
-  PauseCircle,
   Trash2,
-  TriangleAlert,
 } from "lucide-react";
 import { Header } from "../components/layout/Header";
 import { ChipFilterBar, ChipFilterButton } from "../components/ui/ChipFilterBar";
+import { FoldFilter } from "../components/ui/FoldFilter";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { EmptyState } from "../components/ui/EmptyState";
 import { AccessibleSearchField } from "../components/ui/AccessibleSearchField";
 import { useToast } from "../components/ui/ToastProvider";
-import { usePersistedState } from "../hooks/usePersistedState";
 import { isChromebookApp, VISIBLE_MEDIA_TYPES } from "../config/appFlavor";
-import { getSourceProfile } from "../config/sources";
-import { RemoteCover, SearchResultsPagination, SourceLogo, COLLECTION_DESKTOP_PAGE_SIZE, COLLECTION_PAGE_SIZE } from "../features/sources";
-import { isVideoMediaType } from "../features/sources/mediaPresentation";
+import { SearchResultsPagination, COLLECTION_DESKTOP_PAGE_SIZE, COLLECTION_PAGE_SIZE } from "../features/sources";
+import { DownloadDetailSheet } from "../features/downloads/DownloadDetailSheet";
+import { DownloadRow } from "../features/downloads/DownloadListItems";
+import { useBackgroundDownloadJobs } from "../hooks/useBackgroundDownloadJobs";
 import { useI18n } from "../i18n/I18nProvider";
 import {
+  countDownloadsByMediaType,
+  enrichDownloadItems,
+  filterEnrichedDownloads,
+  indexEnrichedDownloads,
+} from "../lib/downloads/downloadChapterView.js";
+import { useNovelDownloads } from "../lib/downloads/useNovelDownloads.js";
+import {
   buildLiveItemFromDownload,
-  clearDownloads,
-  DOWNLOADS_STORAGE_KEY,
-  EMPTY_DOWNLOADS,
-  filterDownloads,
   getDownloadStats,
-  listDownloads,
-  normalizeDownloads,
-  removeDownloadItem,
-  resolveOpenChapter,
 } from "../lib/downloads/downloadsModel";
 import { formatBytes } from "../lib/downloads/formatBytes";
-import { loadOfflinePrefetch, removeOfflineDownload } from "../lib/downloads/chapterDownloadService.js";
-
-const STATUS_ICONS = {
-  complete: CheckCircle2,
-  downloading: LoaderCircle,
-  queued: LoaderCircle,
-  failed: TriangleAlert,
-  paused: PauseCircle,
-};
+import { loadOfflinePrefetch } from "../lib/downloads/chapterDownloadService.js";
 
 function isVisibleDownloadType(mediaType) {
   if (!isChromebookApp) return true;
   return VISIBLE_MEDIA_TYPES.includes(mediaType);
 }
 
-function DownloadStatusIcon({ status }) {
-  const Icon = STATUS_ICONS[status] || Download;
-  const spinning = status === "downloading" || status === "queued";
-  return <Icon size={14} aria-hidden="true" className={spinning ? "downloads-row__status-icon--spin" : ""} />;
-}
-
-function DownloadRow({ item, onOpen, onDelete, t, locale }) {
-  const profile = getSourceProfile(item.sourceId);
-  const progress = item.totalBytes > 0
-    ? Math.round((item.downloadedBytes / item.totalBytes) * 100)
-    : Math.round(
-      item.chapters.reduce((sum, chapter) => sum + chapter.progress, 0)
-      / Math.max(1, item.chapters.length),
-    );
-  const completeChapters = item.chapters.filter((chapter) => chapter.status === "complete").length;
-  const canOpen = item.status === "complete" || completeChapters > 0;
-
-  return (
-    <article className={`downloads-row downloads-row--${item.status}`}>
-      <button
-        type="button"
-        className="downloads-row__main"
-        onClick={() => { if (canOpen) onOpen(item); }}
-        disabled={!canOpen}
-      >
-        <RemoteCover
-          src={item.cover}
-          title={item.title}
-          sourceId={item.sourceId}
-          className="downloads-row__cover"
-          video={isVideoMediaType(item.mediaType)}
-          novel={item.mediaType === "novel"}
-        />
-        <span className="downloads-row__copy">
-          <span className="downloads-row__meta">
-            <SourceLogo sourceId={item.sourceId} className="downloads-row__source" />
-            <small>{profile.name}</small>
-            <em>{t(`media.${item.mediaType}`) || item.mediaType}</em>
-          </span>
-          <strong dir="auto">{item.title}</strong>
-          <span className="downloads-row__details">
-            <DownloadStatusIcon status={item.status} />
-            <span>{t(`downloads.status.${item.status}`)}</span>
-            <span aria-hidden="true">·</span>
-            <span>{t("downloads.chaptersProgress", { done: completeChapters, total: item.chapters.length })}</span>
-            {item.downloadedBytes > 0 ? (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{formatBytes(item.downloadedBytes, locale)}</span>
-              </>
-            ) : null}
-          </span>
-          <span className="downloads-row__progress" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-            <span className="downloads-row__progress-bar" style={{ width: `${progress}%` }} />
-          </span>
-        </span>
-        {canOpen ? <ChevronLeft size={16} aria-hidden="true" /> : null}
-      </button>
-      <button
-        type="button"
-        className="downloads-row__delete"
-        onClick={() => onDelete(item)}
-        aria-label={t("downloads.remove", { title: item.title })}
-      >
-        <Trash2 size={16} aria-hidden="true" />
-      </button>
-    </article>
-  );
-}
-
 export function DownloadsScreen({
   navigate,
   onBack,
-  openLiveManga,
   openLiveReader,
 }) {
   const { t, locale, dir } = useI18n();
   const { pushToast } = useToast();
-  const [rawDownloads, setRawDownloads] = usePersistedState(DOWNLOADS_STORAGE_KEY, EMPTY_DOWNLOADS);
+  const novelDownloads = useNovelDownloads();
+  const { backgroundJobs, refreshBackgroundJobs } = useBackgroundDownloadJobs();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [typeFilter, setTypeFilter] = useState("all");
   const [listPage, setListPage] = useState(1);
   const [confirmAction, setConfirmAction] = useState(null);
+  const [detailId, setDetailId] = useState(null);
   const listHeadRef = useRef(null);
 
-  const items = useMemo(() => listDownloads(rawDownloads), [rawDownloads]);
   const scopedItems = useMemo(
-    () => items.filter((item) => isVisibleDownloadType(item.mediaType)),
-    [items],
+    () => novelDownloads.downloads.filter((item) => isVisibleDownloadType(item.mediaType)),
+    [novelDownloads.downloads],
   );
-  const stats = useMemo(() => getDownloadStats(scopedItems), [scopedItems]);
+
+  const enrichedItems = useMemo(
+    () => enrichDownloadItems(scopedItems, backgroundJobs),
+    [backgroundJobs, scopedItems],
+  );
+
+  const enrichedById = useMemo(
+    () => indexEnrichedDownloads(enrichedItems),
+    [enrichedItems],
+  );
+
+  const stats = useMemo(
+    () => getDownloadStats(enrichedItems.map((item) => ({ ...item, status: item.displayStatus }))),
+    [enrichedItems],
+  );
+
   const visibleItems = useMemo(
-    () => filterDownloads(scopedItems, { query, status: statusFilter, mediaType: typeFilter }),
-    [query, scopedItems, statusFilter, typeFilter],
+    () => filterEnrichedDownloads(enrichedItems, { query, statusFilter, typeFilter }),
+    [enrichedItems, query, statusFilter, typeFilter],
   );
 
   const listPageSize = isChromebookApp ? COLLECTION_DESKTOP_PAGE_SIZE : COLLECTION_PAGE_SIZE;
@@ -153,6 +86,9 @@ export function DownloadsScreen({
     () => visibleItems.slice((listPage - 1) * listPageSize, listPage * listPageSize),
     [listPage, listPageSize, visibleItems],
   );
+
+  const detailItem = detailId ? enrichedById.get(detailId) || null : null;
+  const mediaTypeCounts = useMemo(() => countDownloadsByMediaType(scopedItems), [scopedItems]);
 
   useEffect(() => {
     setListPage(1);
@@ -176,75 +112,101 @@ export function DownloadsScreen({
     if (isChromebookApp) {
       return [
         all,
-        { id: "movie", label: t("content.movie"), count: scopedItems.filter((item) => item.mediaType === "movie").length },
-        { id: "series", label: t("content.series"), count: scopedItems.filter((item) => item.mediaType === "series").length },
+        { id: "movie", label: t("content.movie"), count: mediaTypeCounts.movie },
+        { id: "series", label: t("content.series"), count: mediaTypeCounts.series },
       ];
     }
     return [
       all,
-      { id: "manga", label: t("content.manga"), count: scopedItems.filter((item) => item.mediaType === "manga").length },
-      { id: "novel", label: t("content.novel"), count: scopedItems.filter((item) => item.mediaType === "novel").length },
-      { id: "anime", label: t("content.anime"), count: scopedItems.filter((item) => item.mediaType === "anime").length },
-      { id: "movie", label: t("content.movie"), count: scopedItems.filter((item) => item.mediaType === "movie").length },
+      { id: "manga", label: t("content.manga"), count: mediaTypeCounts.manga },
+      { id: "novel", label: t("content.novel"), count: mediaTypeCounts.novel },
+      { id: "anime", label: t("content.anime"), count: mediaTypeCounts.anime },
+      { id: "movie", label: t("content.movie"), count: mediaTypeCounts.movie },
     ];
-  }, [scopedItems, stats.total, t]);
+  }, [mediaTypeCounts, stats.total, t]);
 
-  function resetFilters() {
+  const resetFilters = useCallback(() => {
     setQuery("");
     setStatusFilter("all");
     setTypeFilter("all");
     pushToast({ type: "success", message: t("toast.filterCleared") });
-  }
+  }, [pushToast, t]);
 
-  async function handleOpen(item) {
-    const chapter = resolveOpenChapter(item);
+  const readChapter = useCallback(async (item, chapter) => {
+    if (!item || !chapter) return;
     const liveItem = buildLiveItemFromDownload(item);
-    if (chapter?.url) {
-      const prefetchData = item.mediaType === "novel" || item.mediaType === "manga"
-        ? await loadOfflinePrefetch(liveItem, chapter)
-        : null;
-      openLiveReader(liveItem, {
-        url: chapter.url,
-        number: chapter.number,
-        name: chapter.name,
-      }, prefetchData ? { prefetchData } : {});
-      return;
-    }
-    openLiveManga(liveItem);
-  }
+    const prefetchData = item.mediaType === "novel" || item.mediaType === "manga"
+      ? await loadOfflinePrefetch(liveItem, chapter)
+      : null;
+    setDetailId(null);
+    openLiveReader(liveItem, {
+      url: chapter.url,
+      number: chapter.number,
+      name: chapter.name,
+    }, prefetchData ? { prefetchData } : {});
+  }, [openLiveReader]);
 
-  function requestDelete(item) {
+  const handleOpen = useCallback((item) => {
+    setDetailId(item.id);
+  }, []);
+
+  const requestDelete = useCallback((item) => {
     setConfirmAction({ type: "remove", id: item.id, title: item.title });
-  }
+  }, []);
 
-  function requestClearAll() {
+  const requestClearAll = useCallback(() => {
     setConfirmAction({ type: "clear" });
-  }
+  }, []);
 
-  async function handleConfirmAction() {
+  const handleConfirmAction = useCallback(async () => {
     if (!confirmAction) return;
     if (confirmAction.type === "remove") {
-      const item = scopedItems.find((entry) => entry.id === confirmAction.id);
-      if (item?.mediaType === "novel" || item?.mediaType === "manga") {
-        await removeOfflineDownload(item);
-      }
-      setRawDownloads((current) => removeDownloadItem(current, confirmAction.id));
+      const item = enrichedById.get(confirmAction.id);
+      if (item) await novelDownloads.removeDownload(item);
+      if (detailId === confirmAction.id) setDetailId(null);
       pushToast({ type: "success", message: t("downloads.removed") });
     }
     if (confirmAction.type === "clear") {
-      for (const item of scopedItems.filter((entry) => entry.mediaType === "novel" || entry.mediaType === "manga")) {
-        await removeOfflineDownload(item);
-      }
-      setRawDownloads(clearDownloads(normalizeDownloads(rawDownloads)));
+      await novelDownloads.clearAllDownloads(scopedItems);
+      setDetailId(null);
       pushToast({ type: "success", message: t("downloads.cleared") });
     }
     setConfirmAction(null);
-  }
+    void refreshBackgroundJobs();
+  }, [
+    confirmAction,
+    detailId,
+    enrichedById,
+    novelDownloads,
+    pushToast,
+    refreshBackgroundJobs,
+    scopedItems,
+    t,
+  ]);
 
-  const goToListPage = (page) => {
+  const handleDetailPause = useCallback(async () => {
+    if (!detailItem) return;
+    await novelDownloads.pauseBackgroundDownloadForItem(detailItem);
+    void refreshBackgroundJobs();
+  }, [detailItem, novelDownloads, refreshBackgroundJobs]);
+
+  const handleDetailResume = useCallback(async () => {
+    if (!detailItem) return;
+    await novelDownloads.resumeBackgroundDownloadForItem(detailItem);
+    void refreshBackgroundJobs();
+  }, [detailItem, novelDownloads, refreshBackgroundJobs]);
+
+  const handleDetailCancel = useCallback(async () => {
+    if (!detailItem) return;
+    await novelDownloads.cancelBackgroundDownloadForItem(detailItem);
+    void refreshBackgroundJobs();
+    pushToast({ type: "info", message: t("downloads.cancelBackground") });
+  }, [detailItem, novelDownloads, pushToast, refreshBackgroundJobs, t]);
+
+  const goToListPage = useCallback((page) => {
     setListPage(page);
     listHeadRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  }, []);
 
   return (
     <div className={`screen screen--downloads${isChromebookApp ? " screen--downloads-desktop" : ""}`} dir={dir}>
@@ -309,31 +271,40 @@ export function DownloadsScreen({
             placeholder={t("downloads.searchPlaceholder")}
             ariaLabel={t("downloads.searchAria")}
           />
-          <ChipFilterBar variant="segmented" className="downloads-controls__status" role="group" ariaLabel={t("downloads.filterAria")}>
-            {statusFilters.map((filter) => (
-              <ChipFilterButton
-                key={filter.id}
-                active={statusFilter === filter.id}
-                onClick={() => setStatusFilter(filter.id)}
-              >
-                {filter.label}
-                {filter.id !== "all" && filter.count > 0 ? ` (${filter.count})` : ""}
-              </ChipFilterButton>
-            ))}
-          </ChipFilterBar>
-          {typeFilters.length > 2 ? (
-            <ChipFilterBar variant="segmented" className="downloads-controls__types" role="group" ariaLabel={t("downloads.typeFilterAria")}>
-              {typeFilters.map((filter) => (
+          <FoldFilter
+            summary={[
+              statusFilters.find((filter) => filter.id === statusFilter)?.label || t("common.all"),
+              typeFilter !== "all" ? (typeFilters.find((filter) => filter.id === typeFilter)?.label || "") : "",
+            ].filter(Boolean).join(" · ")}
+            count={statusFilters.find((filter) => filter.id === statusFilter)?.count}
+            ariaLabel={t("downloads.filterAria")}
+          >
+            <ChipFilterBar variant="segmented" className="downloads-controls__status" role="group" ariaLabel={t("downloads.filterAria")}>
+              {statusFilters.map((filter) => (
                 <ChipFilterButton
                   key={filter.id}
-                  active={typeFilter === filter.id}
-                  onClick={() => setTypeFilter(filter.id)}
+                  active={statusFilter === filter.id}
+                  onClick={() => setStatusFilter(filter.id)}
                 >
                   {filter.label}
+                  {filter.id !== "all" && filter.count > 0 ? ` (${filter.count})` : ""}
                 </ChipFilterButton>
               ))}
             </ChipFilterBar>
-          ) : null}
+            {typeFilters.length > 2 ? (
+              <ChipFilterBar variant="segmented" className="downloads-controls__types" role="group" ariaLabel={t("downloads.typeFilterAria")}>
+                {typeFilters.map((filter) => (
+                  <ChipFilterButton
+                    key={filter.id}
+                    active={typeFilter === filter.id}
+                    onClick={() => setTypeFilter(filter.id)}
+                  >
+                    {filter.label}
+                  </ChipFilterButton>
+                ))}
+              </ChipFilterBar>
+            ) : null}
+          </FoldFilter>
           {hasActiveFilters ? (
             <button type="button" className="downloads-controls__reset" onClick={resetFilters}>
               {t("common.clearFilter")}
@@ -349,7 +320,7 @@ export function DownloadsScreen({
                 item={item}
                 t={t}
                 locale={locale}
-                onOpen={handleOpen}
+                onSelect={handleOpen}
                 onDelete={requestDelete}
               />
             ))}
@@ -382,6 +353,17 @@ export function DownloadsScreen({
           </div>
         ) : null}
       </main>
+
+      <DownloadDetailSheet
+        open={Boolean(detailItem)}
+        item={detailItem}
+        onClose={() => setDetailId(null)}
+        onPause={handleDetailPause}
+        onResume={handleDetailResume}
+        onCancel={handleDetailCancel}
+        onReadChapter={(chapter) => readChapter(detailItem, chapter)}
+        onDelete={() => detailItem && requestDelete(detailItem)}
+      />
 
       <ConfirmDialog
         open={Boolean(confirmAction)}

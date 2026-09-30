@@ -281,7 +281,9 @@ function assertMangaLikUrl(rawUrl, chapter = false, ctx = DEFAULT_CTX) {
 function assertMangaLikImageUrl(rawUrl, ctx = DEFAULT_CTX) {
   const url = new URL(rawUrl);
   const allowedHost = ctx.hostPattern.test(url.hostname) || url.hostname.endsWith(`.${ctx.apex}`);
-  const allowedPath = url.pathname.startsWith("/manga/") || url.pathname.startsWith("/wp-content/uploads/");
+  const allowedPath = url.pathname.startsWith("/manga/")
+    || url.pathname.startsWith("/manga2/")
+    || url.pathname.startsWith("/wp-content/uploads/");
   if (url.protocol !== "https:" || !allowedHost || !allowedPath) throw new Error("رابط الصورة غير مسموح");
   return url.toString();
 }
@@ -408,7 +410,7 @@ async function fetchMangaTagSitemap(baseUrl, fetchHtml) {
       const xml = await resolveHtml(`${baseUrl}/${filename}`, fetchHtml);
       const tags = [];
       const seen = new Set();
-      for (const match of xml.matchAll(/<loc>https?:\/\/[^/]+\/(manga-tag|tag|tags)\/([^<\/?#]+)\/?<\/loc>/gi)) {
+      for (const match of xml.matchAll(/<loc>https?:\/\/[^/]+\/(manga-tag|tag|tags)\/([^/?#]+)\/?<\/loc>/gi)) {
         const slug = decodeURIComponent(match[2]);
         if (!slug || seen.has(slug)) continue;
         seen.add(slug);
@@ -643,7 +645,7 @@ async function fetchMangalikSearchJson(baseUrl, query, fetchHtml, ctx = DEFAULT_
 function parseManga(html, url, ctx = DEFAULT_CTX) {
   const title = textOnly(html.match(/<div[^>]*class="[^"]*post-title[^"]*"[^>]*>[\s\S]*?<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ?? "");
   const coverBlock = html.match(/<div[^>]*class="[^"]*summary_image[^"]*"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ?? "";
-  const cover = coverBlock.match(/<img[^>]*(?:src|data-src)="\s*([^\"]+)"/i)?.[1]?.trim() ?? "";
+  const cover = coverBlock.match(/<img[^>]*(?:src|data-src)="\s*([^"]+)"/i)?.[1]?.trim() ?? "";
   const altTitle = textOnly(html.match(/<div[^>]*class="[^"]*post-content_item[^"]*mg_alternative[^"]*"[^>]*>[\s\S]*?<div[^>]*class="[^"]*summary-content[^"]*"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ?? "");
   const summary = textOnly(html.match(/<div[^>]*class="[^"]*summary__content[^"]*"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ?? "");
   const chapters = parseMadaraChapters(html, {
@@ -717,7 +719,7 @@ export function parseChapter(html, url) {
     const src = chapterImageFromTag(tag[0])
       || tag[0].match(/srcset=["']([^"']+)/i)?.[1]?.split(",")[0]?.trim()?.split(/\s+/)[0]
       || "";
-    if (!src || !/(?:tempsolo\.|\/manga\/|\/wp-content\/uploads\/)/i.test(src)) continue;
+    if (!src || !/(?:tempsolo\.|(?:s\d+)?solo\.|\/manga2\/|\/manga\/|\/wp-content\/uploads\/)/i.test(src)) continue;
     push(src, tag[0].match(/alt=["']([^"']*)["']/i)?.[1] ?? "");
   }
   return { title, url, kind: "manga", pages };

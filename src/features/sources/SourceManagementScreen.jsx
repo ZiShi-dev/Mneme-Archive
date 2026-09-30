@@ -13,6 +13,7 @@ import { SourceLanguageChips } from "./SourceLanguageChips";
 import { SourceLogo } from "./SourceLogo";
 import { SheetCloseButton } from "../../components/ui/SheetCloseButton";
 import { SheetPortal } from "../../components/ui/SheetPortal";
+import { FoldFilter } from "../../components/ui/FoldFilter";
 
 const pickerPageSize = 4;
 
@@ -32,8 +33,8 @@ export function SourceManagementScreen({ sources, sourcePreferences, navigate, o
   const source = sources.find((entry) => entry.id === managedSourceId) || sources[0];
   const profile = getSourceProfile(managedSourceId);
   const preference = { ...initialSourcePreferences[managedSourceId], ...sourcePreferences[managedSourceId] };
-  const selectedItems = preference.selectedItems || [];
-  const supportedTypes = profile.contentTypes || ["manga"];
+  const selectedItems = useMemo(() => preference.selectedItems || [], [preference.selectedItems]);
+  const supportedTypes = useMemo(() => profile.contentTypes || ["manga"], [profile.contentTypes]);
 
   useEffect(() => {
     setQuery("");
@@ -207,26 +208,32 @@ export function SourceManagementScreen({ sources, sourcePreferences, navigate, o
                   <div className="selection-summary">{supportedTypes.map((type) => { const Icon = contentTypes[type]?.icon || BookOpen; return <span key={type}><Icon size={14} /> {selectedCounts[type] || 0} {contentTypes[type]?.singular || type}</span>; })}<strong>{t("sources.selectedN", { count: selectedItems.length })}</strong></div>
                   <div className="manga-picker__views" role="tablist" aria-label={t("sources.manageTitles")}><button role="tab" aria-selected={pickerView === "selected"} className={pickerView === "selected" ? "active" : ""} onClick={() => setPickerView("selected")}><Bookmark size={15} /><span>{t("sources.myPicks")}</span><small>{selectedItems.length}</small></button><button role="tab" aria-selected={pickerView === "search"} className={pickerView === "search" ? "active" : ""} onClick={() => setPickerView("search")}><Plus size={15} /><span>{t("sources.addTitles")}</span></button></div>
                   {supportedTypes.length > 1 && (
-                    <div className="content-type-filter content-type-filter--picker" role="group" aria-label={t("sources.typeFilter")}>
-                      <span className="content-type-filter__label">{t("sources.typeFilter")}</span>
-                      <div className="content-type-filter__chips">
-                        {["all", ...supportedTypes].map((type) => {
-                          const meta = contentTypes[type] || contentTypes.all;
-                          return (
-                            <button
-                              key={type}
-                              type="button"
-                              className={mediaFilter === type ? "active" : ""}
-                              aria-pressed={mediaFilter === type}
-                              onClick={() => setMediaFilter(type)}
-                            >
-                              <span>{meta.label}</span>
-                              <small>{mediaFilterCounts[type] ?? 0}</small>
-                            </button>
-                          );
-                        })}
+                    <FoldFilter
+                      summary={contentTypes[mediaFilter]?.label || t("common.all")}
+                      count={mediaFilterCounts[mediaFilter] ?? 0}
+                      ariaLabel={t("sources.typeFilter")}
+                    >
+                      <div className="content-type-filter content-type-filter--picker" role="group" aria-label={t("sources.typeFilter")}>
+                        <span className="content-type-filter__label">{t("sources.typeFilter")}</span>
+                        <div className="content-type-filter__chips">
+                          {["all", ...supportedTypes].map((type) => {
+                            const meta = contentTypes[type] || contentTypes.all;
+                            return (
+                              <button
+                                key={type}
+                                type="button"
+                                className={mediaFilter === type ? "active" : ""}
+                                aria-pressed={mediaFilter === type}
+                                onClick={() => setMediaFilter(type)}
+                              >
+                                <span>{meta.label}</span>
+                                <small>{mediaFilterCounts[type] ?? 0}</small>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
+                    </FoldFilter>
                   )}
                   {pickerView === "selected" ? <div className="search-box"><Search size={19} /><input value={selectedQuery} onChange={(event) => setSelectedQuery(event.target.value)} placeholder={t("sources.searchPicks")} aria-label={t("sources.searchPicksAria")} />{selectedQuery && <button onClick={() => setSelectedQuery("")} aria-label={t("common.clearSearch")}><X size={16} /></button>}</div> : <div className="search-box"><Search size={19} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("sources.searchIn", { name: profile.name })} aria-label={t("sources.searchInAria", { name: profile.name })} />{query && <button onClick={() => setQuery("")} aria-label={t("common.clearSearch")}><X size={16} /></button>}</div>}
                   <p className="manga-picker__hint">{pickerView === "selected" ? t("sources.searchHintSelected") : t("sources.searchHintAdd")}</p>

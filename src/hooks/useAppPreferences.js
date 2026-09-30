@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { DEFAULT_SOURCE_ID, isChromebookApp } from "../config/appFlavor";
+import { DEFAULT_SOURCE_ID } from "../config/appFlavor";
 import {
   initialSourcePreferences,
   initialSources,
@@ -25,6 +25,27 @@ import { applyAppearance, isDarkTheme, normalizeThemeId, THEME_INK } from "../li
 import { applyTypeface, FONT_SANS, normalizeTypefaceId } from "../lib/theme/typeface";
 import { usePersistedState } from "./usePersistedState";
 import { clearReadingData } from "../lib/storage/clearLocalData.js";
+
+function usesRemovedSource(item) {
+  if (!item) return false;
+  if (item.sourceId && REMOVED_SOURCE_IDS.has(item.sourceId)) return true;
+  return item.source === "WTR-LAB";
+}
+
+function omitRemovedSourceRecords(record) {
+  if (!record || typeof record !== "object") return record;
+  let changed = false;
+  const next = {};
+  for (const [key, value] of Object.entries(record)) {
+    const prefix = String(key).split(":")[0];
+    if (REMOVED_SOURCE_IDS.has(prefix) || usesRemovedSource(value)) {
+      changed = true;
+      continue;
+    }
+    next[key] = value;
+  }
+  return changed ? next : record;
+}
 
 export function useAppPreferences() {
   const [favorites, setFavorites] = usePersistedState("mangashelf:favorites", []);
@@ -95,9 +116,12 @@ export function useAppPreferences() {
 
     setLiveFavorites((current) => {
       if (!current.length) return current;
-      const next = current.filter((item) => isKnownSourceId(resolveSourceId(item)));
+      const next = current.filter((item) => !usesRemovedSource(item) && isKnownSourceId(resolveSourceId(item)));
       return next.length === current.length ? current : next;
     });
+
+    setReadingHistory((current) => omitRemovedSourceRecords(current));
+    setChapterReadLog((current) => omitRemovedSourceRecords(current));
 
     setActiveSourceId((current) => (isKnownSourceId(current) ? current : DEFAULT_SOURCE_ID));
   // eslint-disable-next-line react-hooks/exhaustive-deps

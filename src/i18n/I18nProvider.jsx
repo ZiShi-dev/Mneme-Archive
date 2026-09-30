@@ -33,7 +33,10 @@ export function I18nProvider({ children }) {
     setRuntimeLocale(normalized);
   }, []);
 
-  const t = useCallback((key, vars) => runtimeT(key, vars), [locale]);
+  const t = useCallback((key, vars) => {
+    void locale;
+    return runtimeT(key, vars);
+  }, [locale]);
 
   const value = useMemo(() => ({
     locale,

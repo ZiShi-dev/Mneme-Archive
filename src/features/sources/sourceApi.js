@@ -1,4 +1,4 @@
-import { resolveCachedImage } from "../../lib/storage/imageCache";
+import { readCachedImageDisplayUrl, resolveCachedImage } from "../../lib/storage/imageCache";
 import { isAllowedImageUrl } from "../../lib/storage/security";
 import { normalizeRemoteImageUrl } from "./coverDisplay";
 import { assertLiveSourcesAvailable } from "../../lib/platform/liveSources";
@@ -12,6 +12,9 @@ import { getDefaultSourceBaseUrl, getEffectiveSourceBaseUrl } from "../../lib/se
 import { FLARE_DIRECT_SOURCE_ID_SET, WEBVIEW_SOURCE_ID_SET } from "../../lib/platform/webViewSources.js";
 import { getKindQueryParam, sourcesWithCapability } from "../../config/sourceCapabilities.js";
 import { buildSourceEmbedUrl } from "../../lib/video/sourceEmbedProxy.js";
+import { LOCAL_NOVEL_SOURCE_ID } from "../../lib/localNovels/constants.js";
+import { resolveLocalSourceRequest } from "../../lib/localNovels/localNovelSource.js";
+import { LocalNovelError } from "../../lib/localNovels/localNovelStore.js";
 
 const FILTER_PATH_SOURCES = new Set(sourcesWithCapability("filterPath"));
 const GENRE_FILTER_SOURCES = sourcesWithCapability("genreFilter");
@@ -111,8 +114,18 @@ function throwIfAborted(signal) {
 }
 
 async function requestJson(path, fallbackMessage, { ttlMs = 0, signal, staleMs = 0 } = {}) {
-  assertLiveSourcesAvailable();
   throwIfAborted(signal);
+  if (String(path || "").includes(`/api/sources/${LOCAL_NOVEL_SOURCE_ID}/`)) {
+    try {
+      const data = await resolveLocalSourceRequest(path);
+      if (!data) throw new Error(fallbackMessage);
+      return data;
+    } catch (error) {
+      if (error instanceof LocalNovelError) throw new Error(fallbackMessage);
+      throw error;
+    }
+  }
+  assertLiveSourcesAvailable();
   if (ttlMs > 0) {
     const cached = readJsonCache(path, ttlMs, { staleMs });
     if (cached && !isJsonCacheStale(path, ttlMs, staleMs)) return cached;
@@ -276,11 +289,47 @@ async function fetchImagePayload(sourceId, url) {
   };
 }
 
+function cachedImageLookup(sourceId, url, normalized) {
+  return imageUrlCache.get(`${sourceId}:${normalized}`)
+    || imageUrlCache.get(`${sourceId}:${url}`)
+    || null;
+}
+
+export function invalidateSourceImageUrl(sourceId, url) {
+  const normalized = normalizeRemoteImageUrl(url);
+  imageUrlCache.delete(`${sourceId}:${normalized}`);
+  imageUrlCache.delete(`${sourceId}:${url}`);
+  imageInFlight.delete(`${sourceId}:${normalized}`);
+}
+
+export function clearSourceImageUrlCache(sourceId = "") {
+  if (!sourceId) {
+    imageUrlCache.clear();
+    imageInFlight.clear();
+    return;
+  }
+  const prefix = `${sourceId}:`;
+  for (const key of imageUrlCache.keys()) {
+    if (key.startsWith(prefix)) imageUrlCache.delete(key);
+  }
+  for (const key of imageInFlight.keys()) {
+    if (key.startsWith(prefix)) imageInFlight.delete(key);
+  }
+}
+
+function dropStaleMemoryImageUrl(sourceId, url, normalized) {
+  const existing = cachedImageLookup(sourceId, url, normalized);
+  if (!existing?.startsWith("blob:")) return;
+  invalidateSourceImageUrl(sourceId, url);
+}
+
 export function peekResolvedImageUrl(sourceId, url) {
   const normalized = normalizeRemoteImageUrl(url);
   if (!normalized) return null;
   if (normalized.startsWith("data:image/")) return normalized;
   if (!sourceId) return normalized;
+  const cached = cachedImageLookup(sourceId, url, normalized);
+  if (cached && !cached.startsWith("blob:")) return cached;
   if (!isNative()) {
     try {
       if (!isAllowedImageUrl(normalized)) return null;
@@ -290,16 +339,42 @@ export function peekResolvedImageUrl(sourceId, url) {
       return isAllowedImageUrl(normalized) ? normalized : null;
     }
   }
-  return imageUrlCache.get(`${sourceId}:${normalized}`)
-    || imageUrlCache.get(`${sourceId}:${url}`)
-    || null;
+  return null;
 }
 
-export async function resolveSourceImageUrl(sourceId, url) {
+export async function cacheSourceImageForDownload(sourceId, url) {
   const normalized = normalizeRemoteImageUrl(url);
   if (normalized.startsWith("data:image/")) return normalized;
   if (!isAllowedImageUrl(normalized)) {
     throw new Error(t("errors.imageUrlNotAllowed"));
+  }
+  if (!isNative()) {
+    assertLiveSourcesAvailable();
+  }
+  const displayUrl = await resolveCachedImage(sourceId, normalized, () => fetchImagePayload(sourceId, normalized));
+  imageUrlCache.set(`${sourceId}:${normalized}`, displayUrl);
+  return displayUrl;
+}
+
+export async function resolveSourceImageUrl(sourceId, url, { offlineOnly = false } = {}) {
+  const normalized = normalizeRemoteImageUrl(url);
+  if (normalized.startsWith("data:image/")) return normalized;
+  if (!isAllowedImageUrl(normalized)) {
+    throw new Error(t("errors.imageUrlNotAllowed"));
+  }
+
+  const existing = cachedImageLookup(sourceId, url, normalized);
+  if (existing && !existing.startsWith("blob:")) return existing;
+
+  const cached = await readCachedImageDisplayUrl(sourceId, normalized);
+  if (cached) {
+    imageUrlCache.set(`${sourceId}:${normalized}`, cached);
+    return cached;
+  }
+
+  dropStaleMemoryImageUrl(sourceId, url, normalized);
+  if (offlineOnly) {
+    throw new Error(t("errors.loadImage"));
   }
 
   if (!isNative()) {

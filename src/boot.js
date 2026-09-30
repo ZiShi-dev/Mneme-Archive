@@ -22,6 +22,6 @@ try {
     document.documentElement.dir = "rtl";
     document.title = "CineVault";
   }
-} catch (error) {
+} catch {
   // Ignore boot failures in restricted environments.
 }

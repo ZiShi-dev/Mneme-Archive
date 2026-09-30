@@ -126,7 +126,7 @@ export function ReaderChapterListSheet({
   useEffect(() => {
     setPage(findChapterPage(filteredChapters, activeChapter, PAGE_SIZE));
     didScrollToActiveRef.current = false;
-  }, [activeChapter?.number, activeChapter?.url, filteredChapters, normalizedQuery, order]);
+  }, [activeChapter, filteredChapters, normalizedQuery, order]);
 
   useEffect(() => {
     const closeOnEscape = (event) => {

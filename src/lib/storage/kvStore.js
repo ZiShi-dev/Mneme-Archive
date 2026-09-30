@@ -1,15 +1,15 @@
-import { isNativeStorage, dbQuery, dbRun } from "./database";
+import { isNativeStorage, dbQuery, dbRun } from "./database.js";
 import {
   MAX_KV_VALUE_BYTES,
   CHAPTER_PROGRESS_PREFIX,
   STORAGE_META_MIGRATED,
   STORAGE_META_CHAPTER_LOG_BACKFILL,
-} from "./constants";
+} from "./constants.js";
 import {
   assertAllowedKey,
   isAllowedStorageKey,
   safeJsonStringify,
-} from "./security";
+} from "./security.js";
 
 const memoryCache = new Map();
 let ready = false;

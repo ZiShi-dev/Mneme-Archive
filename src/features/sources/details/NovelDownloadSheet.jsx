@@ -84,7 +84,7 @@ export function NovelDownloadSheet({
       return t(`downloads.${mediaKey}.rangeToMissing`, { number: toValue });
     }
     return "";
-  }, [rangeFromChapter, rangeFromNumber, rangeToChapter, rangeToNumber, t]);
+  }, [mediaKey, rangeFromChapter, rangeFromNumber, rangeToChapter, rangeToNumber, t]);
 
   const rangeEstimate = useMemo(() => {
     if (!selectedRangeChapters.length || !sourceId || !downloadItem) return null;
@@ -150,6 +150,14 @@ export function NovelDownloadSheet({
                       total: backgroundProgress.total,
                     })}
                 </p>
+                {backgroundProgress.completed > 0 ? (
+                  <p className="novel-download-sheet__read-hint">
+                    {t("downloads.backgroundReadWhileDownloading", {
+                      done: backgroundProgress.completed,
+                      total: backgroundProgress.total,
+                    })}
+                  </p>
+                ) : null}
                 <div className="novel-download-sheet__controls">
                   {isBackgroundPaused && onResumeBackground ? (
                     <button

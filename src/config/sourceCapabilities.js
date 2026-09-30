@@ -4,12 +4,11 @@
  */
 export const SOURCE_CAPABILITIES = Object.freeze({
   mangalik: { genreFilter: true, tagFilter: true, catalogScopedSearch: true },
+  mangaforfree: { genreFilter: true, catalogScopedSearch: true },
   azorafly: { genreFilter: true, catalogScopedSearch: true },
   novelsparadise: { genreFilter: true, tagFilter: true, catalogScopedSearch: true },
   kolnovel: { genreFilter: true, tagFilter: true, catalogScopedSearch: true },
   dilar: { genreFilter: true, tagFilter: true, catalogScopedSearch: true, kindQueryParam: "genre" },
-  wtrlab: { genreFilter: true, tagFilter: true, catalogScopedSearch: true, kindQueryParam: "kind" },
-  novelphoenix: { genreFilter: true, tagFilter: true, catalogScopedSearch: true, kindQueryParam: "kind" },
   galaxynovels: { filterPath: true, catalogScopedSearch: true },
   realmnovel: { genreFilter: true, tagFilter: true, catalogScopedSearch: true },
   cenele: { filterPath: true, catalogScopedSearch: true },

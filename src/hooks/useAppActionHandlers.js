@@ -9,7 +9,6 @@ export function useAppActionHandlers(preferences) {
   const { pushToast } = useToast();
   const {
     favorites,
-    liveFavorites,
     sources,
     sourcePreferences,
     toggleFavorite,

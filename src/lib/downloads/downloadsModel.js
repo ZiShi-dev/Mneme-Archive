@@ -1,3 +1,5 @@
+import { REMOVED_SOURCE_IDS } from "../../config/sources.js";
+
 export const DOWNLOADS_STORAGE_KEY = "living-archive:offline-downloads";
 
 const DOWNLOAD_STATUSES = new Set(["queued", "downloading", "complete", "failed", "paused"]);
@@ -60,7 +62,9 @@ export function normalizeDownloads(raw) {
   if (!raw || !Array.isArray(raw.items)) return { version: 1, items: [] };
   return {
     version: 1,
-    items: raw.items.map(normalizeDownloadItem).filter(Boolean),
+    items: raw.items
+      .map(normalizeDownloadItem)
+      .filter((item) => item && !REMOVED_SOURCE_IDS.has(item.sourceId)),
   };
 }
 
@@ -71,7 +75,11 @@ export function listDownloads(raw) {
 export function getDownloadStats(items) {
   const list = Array.isArray(items) ? items : [];
   const complete = list.filter((item) => item.status === "complete").length;
-  const active = list.filter((item) => item.status === "downloading" || item.status === "queued").length;
+  const active = list.filter((item) => (
+    item.status === "downloading"
+    || item.status === "queued"
+    || item.status === "paused"
+  )).length;
   const failed = list.filter((item) => item.status === "failed").length;
   const storageBytes = list.reduce((sum, item) => sum + (item.downloadedBytes || 0), 0);
   const chapters = list.reduce((sum, item) => sum + item.chapters.length, 0);

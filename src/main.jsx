@@ -1,5 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { lazy, Suspense } from "react";
+import { App } from "./App";
 import { isChromebookApp } from "./config/appFlavor";
 import { isElectronApp } from "./lib/platform/electronApp";
 import "./boot.js";
@@ -17,7 +18,6 @@ import { t } from "./i18n/runtime";
 import { readBootAppearance } from "./lib/theme/appearance";
 import "./styles.css";
 
-const App = lazy(() => import("./App").then((module) => ({ default: module.App })));
 const OnboardingGate = lazy(() => import("./components/onboarding/OnboardingGate").then((module) => ({
   default: module.OnboardingGate,
 })));

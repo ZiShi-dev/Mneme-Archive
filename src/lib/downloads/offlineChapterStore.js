@@ -2,8 +2,6 @@ import { buildChapterFetchOptions } from "../reading/readerChapterCache.js";
 import { sha256Hex } from "../storage/security.js";
 import {
   isOfflineChapter,
-  isOfflineMangaChapter,
-  isOfflineNovelChapter,
 } from "./chapterPayloadKinds.js";
 
 export { isOfflineChapter, isOfflineMangaChapter, isOfflineNovelChapter } from "./chapterPayloadKinds.js";
@@ -12,22 +10,30 @@ const IDB_NAME = "living_archive_offline";
 const IDB_STORE = "chapters";
 const IDB_VERSION = 1;
 
+let offlineDbPromise = null;
+
 function openOfflineDb() {
   if (typeof indexedDB === "undefined") {
     return Promise.reject(new Error("IndexedDB unavailable"));
   }
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(IDB_NAME, IDB_VERSION);
-    request.onupgradeneeded = () => {
-      const database = request.result;
-      if (!database.objectStoreNames.contains(IDB_STORE)) {
-        const store = database.createObjectStore(IDB_STORE, { keyPath: "cacheKey" });
-        store.createIndex("downloadId", "downloadId", { unique: false });
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
+  if (!offlineDbPromise) {
+    offlineDbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open(IDB_NAME, IDB_VERSION);
+      request.onupgradeneeded = () => {
+        const database = request.result;
+        if (!database.objectStoreNames.contains(IDB_STORE)) {
+          const store = database.createObjectStore(IDB_STORE, { keyPath: "cacheKey" });
+          store.createIndex("downloadId", "downloadId", { unique: false });
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => {
+        offlineDbPromise = null;
+        reject(request.error);
+      };
+    });
+  }
+  return offlineDbPromise;
 }
 
 export async function buildOfflineChapterKey(sourceId, chapterUrl, options = {}) {

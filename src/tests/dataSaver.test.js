@@ -40,9 +40,9 @@ test("getReaderImageBudget stays generous when wifi-only is off", () => {
 
 test("readerImageBudgetForFlag shrinks chapter and cover loading on mobile data", () => {
   const budget = readerImageBudgetForFlag(true);
-  assert.equal(budget.initialWindow, 2);
-  assert.equal(budget.unlockBatch, 1);
-  assert.equal(budget.eagerPreloadPages, 0);
+  assert.equal(budget.initialWindow, 4);
+  assert.equal(budget.unlockBatch, 2);
+  assert.equal(budget.eagerPreloadPages, 2);
   assert.equal(budget.catalogPriorityCount, 1);
   assert.equal(budget.catalogLazyCoverFrom, 2);
 });

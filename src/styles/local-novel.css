@@ -1,0 +1,243 @@
+.local-novel-create {
+  width: 100%;
+  margin: 0 0 12px;
+  min-height: 46px;
+}
+
+.local-novel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.local-novel-actions .button--primary {
+  flex: 1 1 140px;
+}
+
+.local-novel-actions__edit,
+.local-novel-actions__share {
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: transparent;
+  color: inherit;
+  padding: 0 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.local-novel-actions__share:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.local-novel-share__formats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 8px;
+}
+
+.local-novel-share__format {
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: transparent;
+  color: inherit;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.local-novel-share__format:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.local-novel-actions__delete {
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: transparent;
+  color: inherit;
+  padding: 0 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.local-novel-sheet__body {
+  display: grid;
+  gap: 12px;
+}
+
+.local-novel-sheet__field {
+  display: grid;
+  gap: 6px;
+}
+
+.local-novel-sheet__hint {
+  color: var(--muted, #8b8b8b);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.local-novel-sheet__field span {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.local-novel-sheet__field input,
+.local-novel-sheet__field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  padding: 12px;
+  font: inherit;
+}
+
+.local-novel-sheet__field textarea {
+  min-height: 200px;
+  resize: vertical;
+}
+
+.local-novel-sheet__file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.local-novel-sheet__field .local-novel-sheet__file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.local-novel-sheet__file-name {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding-inline: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.local-novel-sheet__file-button {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.app-shell--nuit .local-novel-sheet__file-button,
+[data-theme="nuit"] .local-novel-sheet__file-button {
+  background: var(--nuit-gray-700, #3a3a3a);
+  color: var(--nuit-gray-50, #f2f2f2);
+}
+
+.local-novel-sheet__preview {
+  width: 96px;
+  height: 128px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.local-novel-sheet__cover-hint,
+.local-novel-sheet__error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.local-novel-sheet__cover-hint {
+  color: var(--muted);
+}
+
+.local-novel-sheet__error {
+  color: var(--danger, #c43838);
+}
+
+.local-novel-sheet__submit {
+  width: 100%;
+  min-height: 46px;
+}
+
+.local-novel-sheet__remove-cover {
+  justify-self: start;
+  border: 0;
+  background: transparent;
+  color: var(--danger, #c43838);
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.chapter-row-wrap--tools {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.chapter-row-wrap--tools-3 {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+
+.chapter-row__edit {
+  width: 42px;
+  min-height: 52px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.chapter-row__delete {
+  width: 42px;
+  min-height: 52px;
+  border: 1px solid color-mix(in srgb, var(--danger, #c43838) 35%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--danger, #c43838) 8%, var(--paper));
+  color: var(--danger, #c43838);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.app-shell--nuit .chapter-row__delete,
+[data-theme="nuit"] .chapter-row__delete {
+  color: #ffb4b4;
+  border-color: #5a3030;
+  background: #1a1010;
+}

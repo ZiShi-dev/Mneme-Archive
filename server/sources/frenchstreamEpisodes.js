@@ -4,7 +4,6 @@ import {
   BROWSER_UA,
   DEFAULT_BASE_URL,
   episodeUrl,
-  newsIdFromUrl,
 } from "./frenchstreamCore.js";
 
 const FRENCH_STREAM_EPISODE_DATA_CACHE_TTL_MS = 5 * 60_000;

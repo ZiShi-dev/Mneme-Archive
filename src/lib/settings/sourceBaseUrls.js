@@ -1,4 +1,5 @@
 import { sourceProfiles } from "../../config/sources.js";
+import { LOCAL_NOVEL_SOURCE_ID } from "../localNovels/constants.js";
 
 export function getDefaultSourceBaseUrl(sourceId) {
   const profile = sourceProfiles[sourceId];
@@ -49,5 +50,5 @@ export function countSourceBaseUrlOverrides(overrides = {}) {
 }
 
 export function listConfigurableSourceIds() {
-  return Object.keys(sourceProfiles);
+  return Object.keys(sourceProfiles).filter((sourceId) => sourceId !== LOCAL_NOVEL_SOURCE_ID);
 }

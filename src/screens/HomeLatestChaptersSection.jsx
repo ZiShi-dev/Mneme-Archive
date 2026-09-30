@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import { BellRing, ChevronLeft, Clock, RefreshCw } from "lucide-react";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ChipFilterBar, ChipFilterButton } from "../components/ui/ChipFilterBar";
+import { FoldFilter } from "../components/ui/FoldFilter";
 import { contentTypes } from "../features/sources/contentTypes";
 import { useAppPullRefreshHandler } from "../hooks/useAppPullRefreshHandler";
 import { useHomeLatestChapters } from "../hooks/useHomeLatestChapters";
@@ -125,7 +126,7 @@ export function HomeLatestChaptersSection({
 
   return (
     <section
-      className={`home-latest-panel home-latest-panel--${accent}`}
+      className={`home-latest-panel home-latest-panel--${accent}${trackedCount === 0 ? " home-latest-panel--idle" : ""}`}
       aria-labelledby="home-latest-title"
     >
       <header className="home-latest-panel__head">
@@ -141,6 +142,7 @@ export function HomeLatestChaptersSection({
           className={`home-latest-panel__refresh${loading ? " is-syncing" : ""}`}
           onClick={() => refresh()}
           disabled={loading || !trackedCount}
+          hidden={!trackedCount}
           aria-label={copy.refreshAria}
         >
           <RefreshCw size={14} />
@@ -149,31 +151,37 @@ export function HomeLatestChaptersSection({
 
       {trackedCount > 0 && (
         <div className="home-latest-panel__toolbar">
-          <ChipFilterBar
-            variant="segmented"
-            className="home-latest-panel__filter"
-            role="tablist"
+          <FoldFilter
+            summary={scope === "new" ? t("home.latest.unreadChip") : t("home.latest.last24")}
+            count={scope === "new" ? newCount : entries.length}
             ariaLabel={copy.filterAria}
           >
-            <ChipFilterButton
-              role="tab"
-              active={scope === "all"}
-              ariaSelected={scope === "all"}
-              count={entries.length}
-              onClick={() => setScope("all")}
+            <ChipFilterBar
+              variant="segmented"
+              className="home-latest-panel__filter"
+              role="tablist"
+              ariaLabel={copy.filterAria}
             >
-              {t("home.latest.last24")}
-            </ChipFilterButton>
-            <ChipFilterButton
-              role="tab"
-              active={scope === "new"}
-              ariaSelected={scope === "new"}
-              count={newCount}
-              onClick={() => setScope("new")}
-            >
-              {t("home.latest.unreadChip")}
-            </ChipFilterButton>
-          </ChipFilterBar>
+              <ChipFilterButton
+                role="tab"
+                active={scope === "all"}
+                ariaSelected={scope === "all"}
+                count={entries.length}
+                onClick={() => setScope("all")}
+              >
+                {t("home.latest.last24")}
+              </ChipFilterButton>
+              <ChipFilterButton
+                role="tab"
+                active={scope === "new"}
+                ariaSelected={scope === "new"}
+                count={newCount}
+                onClick={() => setScope("new")}
+              >
+                {t("home.latest.unreadChip")}
+              </ChipFilterButton>
+            </ChipFilterBar>
+          </FoldFilter>
           <button type="button" className="home-latest-panel__link" onClick={() => navigate("updates")}>
             {t("home.latest.allUpdates")}
             <ChevronLeft size={14} aria-hidden="true" />
@@ -221,14 +229,12 @@ export function HomeLatestChaptersSection({
           onAction={() => refresh({ force: true })}
         />
       ) : (
-        <EmptyState
-          className="home-latest-panel__empty"
-          icon={BellRing}
-          title={t("home.latest.noFollow")}
-          description={copy.followHint}
-          actionLabel={t("home.latest.discover")}
-          onAction={() => navigate("sources")}
-        />
+        <div className="home-latest-panel__idle">
+          <p>{copy.followHint}</p>
+          <button type="button" className="home-latest-panel__idle-action" onClick={() => navigate("sources")}>
+            {t("home.latest.discover")}
+          </button>
+        </div>
       )}
     </section>
   );

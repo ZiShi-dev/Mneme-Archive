@@ -1,4 +1,9 @@
 import {
+  LOCAL_NOVEL_CHAPTER_PREFIX,
+  LOCAL_NOVEL_COVER_PREFIX,
+  LOCAL_NOVEL_LIBRARY_KEY,
+} from "../localNovels/constants.js";
+import {
   MAX_CHAPTER_KEY_LENGTH,
   MAX_KV_KEY_LENGTH,
   MAX_KV_VALUE_BYTES,
@@ -34,12 +39,17 @@ const EXACT_KEYS = new Set([
   "cromebook:locale",
   "living-archive:locale",
   "living-archive:onboarding-complete",
+  LOCAL_NOVEL_LIBRARY_KEY,
   "cinevault:pwa-install-dismissed",
   STORAGE_META_MIGRATED,
   STORAGE_META_CHAPTER_LOG_BACKFILL,
 ]);
 
-const PREFIX_KEYS = ["living-archive:chapter-progress:"];
+const PREFIX_KEYS = [
+  "living-archive:chapter-progress:",
+  LOCAL_NOVEL_COVER_PREFIX,
+  LOCAL_NOVEL_CHAPTER_PREFIX,
+];
 
 export function isAllowedStorageKey(key) {
   if (typeof key !== "string" || !key.trim()) return false;

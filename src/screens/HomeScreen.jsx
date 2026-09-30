@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Header } from "../components/layout/Header";
 import { ChipFilterBar, ChipFilterButton } from "../components/ui/ChipFilterBar";
+import { FoldFilter } from "../components/ui/FoldFilter";
 import { contentTypes } from "../features/sources";
 import { manga as demoCatalog } from "../data/demoManga";
 import { HomeDiscoverySection } from "./HomeDiscoverySection";
@@ -118,22 +119,26 @@ export function HomeScreen({
             emptyActionLabel={historyCounts.all ? t("common.readingHistory") : t("home.discover")}
           />
           <div className="home-hero-panel__track">
-            <ChipFilterBar
-              variant="segmented"
-              className="home-hero-panel__filters"
-              role="group"
+            <FoldFilter
+              summary={contentTypes[mediaFilter]?.label || t("common.all")}
               ariaLabel={t("home.mediaTypes")}
             >
-              {MEDIA_FILTERS.map((filterId) => (
-                <ChipFilterButton
-                  key={filterId}
-                  active={mediaFilter === filterId}
-                  onClick={() => setMediaFilter(filterId)}
-                >
-                  {contentTypes[filterId].label}
-                </ChipFilterButton>
-              ))}
-            </ChipFilterBar>
+              <ChipFilterBar
+                className="home-hero-panel__filters"
+                role="group"
+                ariaLabel={t("home.mediaTypes")}
+              >
+                {MEDIA_FILTERS.map((filterId) => (
+                  <ChipFilterButton
+                    key={filterId}
+                    active={mediaFilter === filterId}
+                    onClick={() => setMediaFilter(filterId)}
+                  >
+                    {contentTypes[filterId].label}
+                  </ChipFilterButton>
+                ))}
+              </ChipFilterBar>
+            </FoldFilter>
           </div>
         </div>
 

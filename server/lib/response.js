@@ -1,6 +1,5 @@
 import { Readable } from "node:stream";
 import { applySecurityHeaders } from "./securityHeaders.js";
-import { responseJson } from "./responseJson.js";
 
 export { responseJson } from "./responseJson.js";
 

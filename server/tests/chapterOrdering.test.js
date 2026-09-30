@@ -30,7 +30,7 @@ test("extractChapterNumber prefers realmnovel url index over misleading labels",
 test("extractChapterNumberFromUrl supports common novel source url patterns", () => {
   const cases = [
     ["realmnovel", "https://realmnovel.com/novel/abc/chapter/942", "942"],
-    ["wtrlab", "https://wtrlab.com/en/book/slug/chapter/15", "15"],
+    ["chapter path", "https://example.com/en/book/slug/chapter/15", "15"],
     ["azorafly", "https://azorafly.com/manga/x/chapter-5/", "5"],
     ["kolnovel", "https://kolnovel.com/novel/slug/chapter-12/", "12"],
     ["kolnovel post id", "https://kolnovel.com/shaag24novel-az435ggye-290554/", ""],
@@ -40,6 +40,7 @@ test("extractChapterNumberFromUrl supports common novel source url patterns", ()
     ["dilar decimal", "https://dilar.tube/reader/abc/-/12.5", "12.5"],
     ["manhwaread", "https://manhwaread.com/manhwa/x/chapter-102/", "102"],
     ["novelsparadise", "https://novelsparadise.site/novel-a-942/", "942"],
+    ["novelsparadise light", "https://novelsparadise.site/np-light/series/novel-a/chapter-1887/", "1887"],
     ["novelsparadise alt slug", "https://novelsparadise.site/i-am-the-fated-villain-1-2/", "2"],
     ["animedar", "https://animedar.net/anime-p/demo-anime/?ep=12", "12"],
     ["wiflix", "https://www.wiflix.tv/watch/you-saison-1?language=VF&episode=8", "8"],

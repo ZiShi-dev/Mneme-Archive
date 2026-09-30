@@ -36,8 +36,6 @@ export function LiveVideoPlayer({
   prefetchData,
   onBack,
   onOpenDetails,
-  isFavorite,
-  onToggleFavorite,
   onSaveProgress,
 }) {
   const { pushToast } = useToast();
@@ -170,7 +168,7 @@ export function LiveVideoPlayer({
     video.addEventListener("loadedmetadata", applySavedPosition);
     if (video.readyState >= 1) applySavedPosition();
     return () => video.removeEventListener("loadedmetadata", applySavedPosition);
-  }, [activeChapter.url, playback?.mode, playback?.url, sourceId]);
+  }, [activeChapter.url, playback, sourceId]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -233,7 +231,7 @@ export function LiveVideoPlayer({
       video.removeEventListener("play", onPlay);
       video.removeEventListener("pause", onPause);
     };
-  }, [activeChapter, manga, onSaveProgress, playback?.mode, playback?.url, sourceId, plyrInstance]);
+  }, [activeChapter, manga, onSaveProgress, playback, sourceId, plyrInstance]);
 
   useEffect(() => {
     const plyr = plyrInstance;

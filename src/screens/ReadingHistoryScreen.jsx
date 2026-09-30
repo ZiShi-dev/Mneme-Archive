@@ -9,6 +9,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { FoldFilter } from "../components/ui/FoldFilter";
 import { useToast } from "../components/ui/ToastProvider";
 import { Header } from "../components/layout/Header";
 import { Cover } from "../components/manga/Cover";
@@ -48,6 +49,53 @@ const CONTENT_SINGULAR_KEYS = {
 function isVisibleHistoryType(mediaType) {
   if (!isChromebookApp) return true;
   return VISIBLE_MEDIA_TYPES.includes(mediaType);
+}
+
+function HistoryFilterRail({
+  typeFilters,
+  statusFilters,
+  typeFilter,
+  statusFilter,
+  resultCount,
+  onTypeFilter,
+  onStatusFilter,
+}) {
+  const { t } = useI18n();
+  const typeLabel = typeFilters.find((entry) => entry.id === typeFilter)?.label || t("common.all");
+  const statusLabel = statusFilters.find((entry) => entry.id === statusFilter)?.label || t("common.all");
+  const activeLabel = typeFilter !== "all" && statusFilter !== "all"
+    ? `${typeLabel} · ${statusLabel}`
+    : (statusFilter !== "all" ? statusLabel : typeLabel);
+
+  return (
+    <FoldFilter summary={activeLabel} count={resultCount} ariaLabel={t("history.filterAria")}>
+      <ChipFilterBar className="history-controls__types" ariaLabel={t("search.contentType")}>
+        {typeFilters.map((type) => (
+          <ChipFilterButton
+            key={type.id}
+            active={typeFilter === type.id}
+            disabled={!type.count && type.id !== "all"}
+            count={type.count}
+            onClick={() => onTypeFilter(type.id)}
+          >
+            {type.label}
+          </ChipFilterButton>
+        ))}
+      </ChipFilterBar>
+      <div className="history-controls__status" role="group" aria-label={t("history.status")}>
+        {statusFilters.map((status) => (
+          <button
+            key={status.id}
+            type="button"
+            className={statusFilter === status.id ? "active" : ""}
+            onClick={() => onStatusFilter(status.id)}
+          >
+            {status.label}
+          </button>
+        ))}
+      </div>
+    </FoldFilter>
+  );
 }
 
 export function ReadingHistoryScreen({
@@ -280,31 +328,15 @@ export function ReadingHistoryScreen({
               placeholder={t("history.searchPlaceholder")}
               ariaLabel={t("history.searchAria")}
             />
-            <ChipFilterBar variant="segmented" className="history-controls__types" ariaLabel={t("search.contentType")}>
-              {typeFilters.map((type) => (
-                <ChipFilterButton
-                  key={type.id}
-                  active={typeFilter === type.id}
-                  disabled={!type.count && type.id !== "all"}
-                  count={type.count}
-                  onClick={() => setTypeFilter(type.id)}
-                >
-                  {type.label}
-                </ChipFilterButton>
-              ))}
-            </ChipFilterBar>
-            <div className="history-controls__status" role="group" aria-label={t("history.status")}>
-              {statusFilters.map((status) => (
-                <button
-                  key={status.id}
-                  type="button"
-                  className={statusFilter === status.id ? "active" : ""}
-                  onClick={() => setStatusFilter(status.id)}
-                >
-                  {status.label}
-                </button>
-              ))}
-            </div>
+            <HistoryFilterRail
+              typeFilters={typeFilters}
+              statusFilters={statusFilters}
+              typeFilter={typeFilter}
+              statusFilter={statusFilter}
+              resultCount={visibleEntries.length}
+              onTypeFilter={setTypeFilter}
+              onStatusFilter={setStatusFilter}
+            />
             <div className="history-controls__footer">
               <span>{t("search.nResults", { count: visibleEntries.length })}</span>
               <div className="history-controls__actions">

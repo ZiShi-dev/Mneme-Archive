@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownAZ, Bell, BookOpen, Bookmark, Check, CheckCheck, ChevronLeft, Clapperboard, Clock3, Globe2, RefreshCw, Search, Settings2, Sparkles } from "lucide-react";
+import { ArrowDownAZ, Bell, BookOpen, Bookmark, CheckCheck, ChevronLeft, Clapperboard, Clock3, Globe2, RefreshCw, Search, Settings2, Sparkles } from "lucide-react";
 import { Header } from "../components/layout/Header";
 import { ChipFilterBar, ChipFilterButton } from "../components/ui/ChipFilterBar";
+import { FoldFilter } from "../components/ui/FoldFilter";
 import { EmptyState } from "../components/ui/EmptyState";
 import { AccessibleSearchField } from "../components/ui/AccessibleSearchField";
 import { manga } from "../data/demoManga";
@@ -170,37 +171,48 @@ export function LibraryScreen({ favorites, liveFavorites, toggleFavorite, toggle
               ariaLabel={t("favorites.searchAria")}
             />
 
-            {typeFilters.length > 0 && (
-            <ChipFilterBar variant="segmented" role="tablist" ariaLabel={t("favorites.contentType")} className="bookmarks-controls__types">
-              {typeFilters.map((type) => (
-                <ChipFilterButton
-                  key={type.id}
-                  role="tab"
-                  active={typeFilter === type.id}
-                  disabled={!type.count && type.id !== "all"}
-                  count={type.count}
-                  icon={contentTypes[type.id]?.icon}
-                  onClick={() => setTypeFilter(type.id)}
-                >
-                  {contentTypes[type.id]?.label || t("content.all")}
-                </ChipFilterButton>
-              ))}
-            </ChipFilterBar>
-            )}
+            {(typeFilters.length > 0 || sourceOptions.length > 1) && (
+              <FoldFilter
+                summary={[
+                  typeFilter !== "all" ? (contentTypes[typeFilter]?.label || t("content.all")) : "",
+                  sourceFilter !== "all" ? getSourceProfile(sourceFilter).name : "",
+                ].filter(Boolean).join(" · ") || t("common.all")}
+                count={visibleItems.length}
+                ariaLabel={t("favorites.filterAria")}
+              >
+                {typeFilters.length > 0 && (
+                <ChipFilterBar variant="segmented" role="tablist" ariaLabel={t("favorites.contentType")} className="bookmarks-controls__types">
+                  {typeFilters.map((type) => (
+                    <ChipFilterButton
+                      key={type.id}
+                      role="tab"
+                      active={typeFilter === type.id}
+                      disabled={!type.count && type.id !== "all"}
+                      count={type.count}
+                      icon={contentTypes[type.id]?.icon}
+                      onClick={() => setTypeFilter(type.id)}
+                    >
+                      {contentTypes[type.id]?.label || t("content.all")}
+                    </ChipFilterButton>
+                  ))}
+                </ChipFilterBar>
+                )}
 
-            {sourceOptions.length > 1 && (
-              <div className="bookmarks-controls__sources" role="group" aria-label={t("favorites.bySource")}>
-                <button type="button" className={sourceFilter === "all" ? "active" : ""} onClick={() => setSourceFilter("all")}>
-                  <Globe2 size={13} aria-hidden="true" />
-                  <span>{t("common.all")}</span>
-                </button>
-                {sourceOptions.map(([id]) => (
-                  <button key={id} type="button" className={sourceFilter === id ? "active" : ""} onClick={() => setSourceFilter(id)}>
-                    <SourceLogo sourceId={id} />
-                    <span>{getSourceProfile(id).name}</span>
-                  </button>
-                ))}
-              </div>
+                {sourceOptions.length > 1 && (
+                  <div className="bookmarks-controls__sources" role="group" aria-label={t("favorites.bySource")}>
+                    <button type="button" className={sourceFilter === "all" ? "active" : ""} onClick={() => setSourceFilter("all")}>
+                      <Globe2 size={13} aria-hidden="true" />
+                      <span>{t("common.all")}</span>
+                    </button>
+                    {sourceOptions.map(([id]) => (
+                      <button key={id} type="button" className={sourceFilter === id ? "active" : ""} onClick={() => setSourceFilter(id)}>
+                        <SourceLogo sourceId={id} />
+                        <span>{getSourceProfile(id).name}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </FoldFilter>
             )}
 
             <div className="bookmarks-controls__footer">
@@ -276,6 +288,50 @@ export function LibraryScreen({ favorites, liveFavorites, toggleFavorite, toggle
   );
 }
 
+function UpdatesFilterRail({ filter, totalCount, unreadCount, onFilter, onMarkAllRead }) {
+  const { t } = useI18n();
+  const activeLabel = filter === "unread" ? t("updates.unread") : t("common.all");
+  const activeCount = filter === "unread" ? unreadCount : totalCount;
+
+  return (
+    <FoldFilter summary={activeLabel} count={activeCount} ariaLabel={t("updates.filterAria")}>
+      <ChipFilterBar
+        variant="segmented"
+        className="updates-toolbar__filter"
+        role="tablist"
+        ariaLabel={t("updates.filterAria")}
+      >
+        <ChipFilterButton
+          role="tab"
+          active={filter === "all"}
+          count={totalCount}
+          onClick={() => onFilter("all")}
+        >
+          {t("common.all")}
+        </ChipFilterButton>
+        <ChipFilterButton
+          role="tab"
+          active={filter === "unread"}
+          count={unreadCount}
+          disabled={!unreadCount}
+          onClick={() => onFilter("unread")}
+        >
+          {t("updates.unread")}
+        </ChipFilterButton>
+      </ChipFilterBar>
+      <button
+        type="button"
+        className="updates-toolbar__mark"
+        disabled={!unreadCount}
+        onClick={onMarkAllRead}
+      >
+        <CheckCheck size={14} />
+        {t("updates.allRead")}
+      </button>
+    </FoldFilter>
+  );
+}
+
 export function UpdatesScreen({
   chapterFollow,
   openLiveReader,
@@ -315,6 +371,7 @@ export function UpdatesScreen({
   );
 
   const groupedFeed = useMemo(() => {
+    void locale;
     const order = ["today", "yesterday", "week", "older"];
     return order
       .map((id) => ({
@@ -395,31 +452,32 @@ export function UpdatesScreen({
           </div>
 
           <div className="updates-hero__footer">
-            <button
-              type="button"
-              className="updates-hero__link"
-              onClick={() => navigate("notification-center")}
-            >
-              <Settings2 size={13} />
-              <span>{t("updates.followCenter")}{followedCount ? ` · ${followedCount}` : ""}</span>
-            </button>
             {followedCount > 0 && (
-              <span className="updates-hero__sync">
-                <Clock3 size={12} />
-                {t("updates.autoCheck")}
-              </span>
+              <div className="updates-hero__stats">
+                <span><Bell size={12} />{unreadCount} {t("updates.unread")}</span>
+                <span>
+                  {isChromebookApp ? <Clapperboard size={12} /> : <BookOpen size={12} />}
+                  {scopedFeed.length} {t("updates.inList")}
+                </span>
+              </div>
             )}
-          </div>
-
-          {followedCount > 0 && (
-            <div className="updates-hero__stats">
-              <span><Bell size={12} />{unreadCount} {t("updates.unread")}</span>
-              <span>
-                {isChromebookApp ? <Clapperboard size={12} /> : <BookOpen size={12} />}
-                {scopedFeed.length} {t("updates.inList")}
-              </span>
+            <div className="updates-hero__tools">
+              <button
+                type="button"
+                className="updates-hero__link"
+                onClick={() => navigate("notification-center")}
+              >
+                <Settings2 size={13} />
+                <span>{t("updates.followCenter")}{followedCount ? ` · ${followedCount}` : ""}</span>
+              </button>
+              {followedCount > 0 && (
+                <span className="updates-hero__sync">
+                  <Clock3 size={12} />
+                  {t("updates.autoCheck")}
+                </span>
+              )}
             </div>
-          )}
+          </div>
         </section>
 
         {syncing && followedCount > 0 && (
@@ -441,49 +499,17 @@ export function UpdatesScreen({
           </section>
         )}
 
-        {(scopedFeed.length > 0 || followedCount > 0) && (
-          <div className="updates-toolbar">
-            {scopedFeed.length > 0 && (
-              <>
-            <ChipFilterBar
-              variant="segmented"
-              className="updates-toolbar__filter"
-              role="tablist"
-              ariaLabel={t("updates.filterAria")}
-            >
-              <ChipFilterButton
-                role="tab"
-                active={filter === "all"}
-                count={scopedFeed.length}
-                onClick={() => setFilter("all")}
-              >
-                {t("common.all")}
-              </ChipFilterButton>
-              <ChipFilterButton
-                role="tab"
-                active={filter === "unread"}
-                count={unreadCount}
-                disabled={!unreadCount}
-                onClick={() => setFilter("unread")}
-              >
-                {t("updates.unread")}
-              </ChipFilterButton>
-            </ChipFilterBar>
-            <button
-              type="button"
-              className="updates-toolbar__mark"
-              disabled={!unreadCount}
-              onClick={() => {
-                scopedFeed.filter((entry) => !entry.read).forEach((entry) => markFeedRead(entry.id));
-                pushToast({ type: "success", message: t("toast.markedAllRead") });
-              }}
-            >
-              <CheckCheck size={14} />
-              {t("updates.allRead")}
-            </button>
-              </>
-            )}
-          </div>
+        {(scopedFeed.length > 0) && (
+          <UpdatesFilterRail
+            filter={filter}
+            totalCount={scopedFeed.length}
+            unreadCount={unreadCount}
+            onFilter={setFilter}
+            onMarkAllRead={() => {
+              scopedFeed.filter((entry) => !entry.read).forEach((entry) => markFeedRead(entry.id));
+              pushToast({ type: "success", message: t("toast.markedAllRead") });
+            }}
+          />
         )}
 
         {groupedFeed.length > 0 ? (
@@ -664,44 +690,54 @@ export function SearchScreen({ sources, sourcePreferences, openLiveManga, naviga
             autoFocus={!isChromebookApp}
             busy={loading || isRefreshing}
           />
-          {typeFilters.length > 1 && (
-            <ChipFilterBar
-              className="search-hero__types"
-              variant="segmented"
-              role="tablist"
-              ariaLabel={t("favorites.contentType")}
-              label={t("search.type")}
+          {(typeFilters.length > 1 || isChromebookApp) && (
+            <FoldFilter
+              summary={[
+                typeFilters.find((filter) => filter.id === mediaType)?.label || t("common.all"),
+                isChromebookApp && audioFilter !== "all" ? t(`search.audio.${audioFilter === "VF" ? "vf" : "vostfr"}`) : "",
+              ].filter(Boolean).join(" · ")}
+              ariaLabel={t("search.type")}
             >
-              {typeFilters.map((filter) => (
-                <ChipFilterButton
-                  key={filter.id}
-                  role="tab"
-                  active={mediaType === filter.id}
-                  onClick={() => setMediaType(filter.id)}
+              {typeFilters.length > 1 && (
+                <ChipFilterBar
+                  className="search-hero__types"
+                  variant="segmented"
+                  role="tablist"
+                  ariaLabel={t("favorites.contentType")}
+                  label={t("search.type")}
                 >
-                  {filter.label}
-                </ChipFilterButton>
-              ))}
-            </ChipFilterBar>
-          )}
-          {isChromebookApp && (
-            <ChipFilterBar
-              className="search-hero__types"
-              variant="segmented"
-              role="group"
-              ariaLabel={t("sources.audioFilter")}
-              label={t("sources.audioFilter")}
-            >
-              <ChipFilterButton active={audioFilter === "all"} onClick={() => setAudioFilter("all")}>
-                {t("common.all")}
-              </ChipFilterButton>
-              <ChipFilterButton active={audioFilter === "VF"} onClick={() => setAudioFilter("VF")}>
-                {t("search.audio.vf")}
-              </ChipFilterButton>
-              <ChipFilterButton active={audioFilter === "VOSTFR"} onClick={() => setAudioFilter("VOSTFR")}>
-                {t("search.audio.vostfr")}
-              </ChipFilterButton>
-            </ChipFilterBar>
+                  {typeFilters.map((filter) => (
+                    <ChipFilterButton
+                      key={filter.id}
+                      role="tab"
+                      active={mediaType === filter.id}
+                      onClick={() => setMediaType(filter.id)}
+                    >
+                      {filter.label}
+                    </ChipFilterButton>
+                  ))}
+                </ChipFilterBar>
+              )}
+              {isChromebookApp && (
+                <ChipFilterBar
+                  className="search-hero__types"
+                  variant="segmented"
+                  role="group"
+                  ariaLabel={t("sources.audioFilter")}
+                  label={t("sources.audioFilter")}
+                >
+                  <ChipFilterButton active={audioFilter === "all"} onClick={() => setAudioFilter("all")}>
+                    {t("common.all")}
+                  </ChipFilterButton>
+                  <ChipFilterButton active={audioFilter === "VF"} onClick={() => setAudioFilter("VF")}>
+                    {t("search.audio.vf")}
+                  </ChipFilterButton>
+                  <ChipFilterButton active={audioFilter === "VOSTFR"} onClick={() => setAudioFilter("VOSTFR")}>
+                    {t("search.audio.vostfr")}
+                  </ChipFilterButton>
+                </ChipFilterBar>
+              )}
+            </FoldFilter>
           )}
           {enabledSources.length > 0 && (
             <SearchScopeFooter

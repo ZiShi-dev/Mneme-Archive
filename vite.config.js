@@ -9,6 +9,12 @@ const PWA_BACKGROUND = "#090A12";
 
 export default defineConfig({
   base: "./",
+  resolve: {
+    dedupe: ["react", "react-dom", "scheduler"],
+  },
+  optimizeDeps: {
+    include: ["react", "react-dom", "scheduler"],
+  },
   plugins: [
     react({ jsxRuntime: "automatic" }),
     mangaSourcesPlugin(),
@@ -112,12 +118,12 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes("node_modules")) {
-            if (id.includes("react")) return "vendor-react";
-            if (id.includes("plyr") || id.includes("hls.js")) return "vendor-player";
-            return "vendor";
+          if (!id.includes("node_modules")) return undefined;
+          if (/node_modules\/(react-dom|react|scheduler)\//.test(id)) {
+            return "vendor-react";
           }
-          return undefined;
+          if (id.includes("plyr") || id.includes("hls.js")) return "vendor-player";
+          return "vendor";
         },
       },
     },

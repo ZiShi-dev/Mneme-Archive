@@ -5,6 +5,7 @@ import { prefetchCatalog } from "./sourceApi";
 import { useI18n } from "../../i18n/I18nProvider";
 import { AccessibleSearchField } from "../../components/ui/AccessibleSearchField";
 import { ChipFilterBar, ChipFilterButton } from "../../components/ui/ChipFilterBar";
+import { FoldFilter } from "../../components/ui/FoldFilter";
 import { SheetCloseButton } from "../../components/ui/SheetCloseButton";
 import { SheetPortal } from "../../components/ui/SheetPortal";
 import { contentTypes } from "./contentTypes";
@@ -190,28 +191,33 @@ export function CatalogSourceToolbar({ sources, activeSourceId, onSetActiveSourc
                     ariaLabel={t("sources.searchAria")}
                   />
 
-                  <ChipFilterBar
-                    label={t("sources.typeFilter")}
-                    role="group"
+                  <FoldFilter
+                    summary={contentTypes[sourceType]?.label || t("common.all")}
                     ariaLabel={t("sources.typeFilterAria")}
-                    className="catalog-source-picker__filter"
-                    showClear={sourceType !== "all"}
-                    onClear={() => setSourceType("all")}
                   >
-                    {Object.entries(contentTypes)
-                      .filter(([type]) => type === "all" || (sourceTypeCounts[type] ?? 0) > 0)
-                      .map(([type, meta]) => (
-                        <ChipFilterButton
-                          key={type}
-                          active={sourceType === type}
-                          icon={meta.icon}
-                          count={type !== "all" ? (sourceTypeCounts[type] ?? 0) : undefined}
-                          onClick={() => setSourceType(type)}
-                        >
-                          {meta.label}
-                        </ChipFilterButton>
-                      ))}
-                  </ChipFilterBar>
+                    <ChipFilterBar
+                      label={t("sources.typeFilter")}
+                      role="group"
+                      ariaLabel={t("sources.typeFilterAria")}
+                      className="catalog-source-picker__filter"
+                      showClear={sourceType !== "all"}
+                      onClear={() => setSourceType("all")}
+                    >
+                      {Object.entries(contentTypes)
+                        .filter(([type]) => type === "all" || (sourceTypeCounts[type] ?? 0) > 0)
+                        .map(([type, meta]) => (
+                          <ChipFilterButton
+                            key={type}
+                            active={sourceType === type}
+                            icon={meta.icon}
+                            count={type !== "all" ? (sourceTypeCounts[type] ?? 0) : undefined}
+                            onClick={() => setSourceType(type)}
+                          >
+                            {meta.label}
+                          </ChipFilterButton>
+                        ))}
+                    </ChipFilterBar>
+                  </FoldFilter>
 
                   <div className="catalog-source-picker__list">
                     {filteredSources.map((entry) => (

@@ -1,4 +1,5 @@
 import { getLocale, t } from "../i18n/runtime.js";
+import { LOCAL_NOVEL_SOURCE_ID } from "../lib/localNovels/constants.js";
 import { ALLOWED_SOURCE_IDS, DEFAULT_SOURCE_ID, isChromebookApp } from "./appFlavor.js";
 
 export const MANGALIK_LOGO_URL = "https://io.mangalik.net/wp-content/app/lekmanganet/lekmanga.png";
@@ -12,11 +13,22 @@ export const ANIME4UP_LOGO_URL = "https://4h.b9p2m6c.shop/wp-content/uploads/201
 export const FRENCH_STREAM_LOGO_URL = "https://french-stream.one/apple-touch-icon.png";
 export const WIFLIX_LOGO_URL = "https://www.wiflix.tv/static/templates/wiflixnew/images/favicon.png";
 export const DILAR_LOGO_URL = "https://dilar.tube/favicon.ico";
-export const WTR_LAB_LOGO_URL = "https://wtr-lab.com/assets/favicon/apple-touch-icon.png";
-export const NOVELPHOENIX_LOGO_URL = "https://novelphoenix.com/apple-touch-icon.png?v=4.2";
 export const REALM_NOVEL_LOGO_URL = "https://realmnovel.com/static/favicon-32.png";
+export const MANGAFORFREE_LOGO_URL = "https://mangaforfree.com/wp-content/uploads/2026/07/Site-Icon-mangaforfree.png";
 
 export const sourceProfiles = {
+  [LOCAL_NOVEL_SOURCE_ID]: {
+    id: LOCAL_NOVEL_SOURCE_ID,
+    name: "مكتبتي",
+    arabicName: "مكتبتي",
+    domain: "local",
+    url: "https://local.invalid/",
+    logo: "",
+    initials: "LN",
+    contentLabel: "روايات على الجهاز",
+    contentTypes: ["novel"],
+    languages: ["ar"],
+  },
   realmnovel: {
     id: "realmnovel",
     name: "Realm Novel",
@@ -40,6 +52,18 @@ export const sourceProfiles = {
     contentLabel: "مانغا",
     contentTypes: ["manga"],
     languages: ["ar"],
+  },
+  mangaforfree: {
+    id: "mangaforfree",
+    name: "MangaForFree",
+    arabicName: "مانغا فور فري",
+    domain: "mangaforfree.com",
+    url: "https://mangaforfree.com/",
+    logo: MANGAFORFREE_LOGO_URL,
+    initials: "MF",
+    contentLabel: "مانغا ومانهوا",
+    contentTypes: ["manga"],
+    languages: ["en"],
   },
   azorafly: {
     id: "azorafly",
@@ -161,30 +185,6 @@ export const sourceProfiles = {
     contentTypes: ["manga"],
     languages: ["ar"],
   },
-  wtrlab: {
-    id: "wtrlab",
-    name: "WTR-LAB",
-    arabicName: "دبليو تي آر لاب",
-    domain: "wtr-lab.com",
-    url: "https://wtr-lab.com/en/library",
-    logo: WTR_LAB_LOGO_URL,
-    initials: "WL",
-    contentLabel: "روايات MTL",
-    contentTypes: ["novel"],
-    languages: ["en"],
-  },
-  novelphoenix: {
-    id: "novelphoenix",
-    name: "Novel Phoenix",
-    arabicName: "نوفل فينيكس",
-    domain: "novelphoenix.com",
-    url: "https://novelphoenix.com/",
-    logo: NOVELPHOENIX_LOGO_URL,
-    initials: "NP",
-    contentLabel: "روايات إنجليزية",
-    contentTypes: ["novel"],
-    languages: ["en"],
-  },
 };
 
 /** Sources retirées de l'app — données persistées nettoyées au démarrage. */
@@ -193,13 +193,14 @@ export const REMOVED_SOURCE_IDS = new Set([
   "donghuaar",
   "nightnovel",
   "coflix",
-  "mangaforfree",
   "animesama",
   "manhwaread",
   "mangadistrict",
   "hentaigasm",
   "hentairead",
   "arabshentai",
+  "novelphoenix",
+  "wtrlab",
 ]);
 
 export function isKnownSourceId(sourceId) {
@@ -319,30 +320,6 @@ export function defaultContentKinds(sourceId) {
     return [{ slug: "all", name: "الكل", filterPath: "/" }];
   }
 
-  if (sourceId === "wtrlab") {
-    return [
-      { slug: "all", name: "الكل", type: "kind" },
-      { slug: "popular", name: "الأكثر قراءة", type: "kind", queryValue: "popular" },
-      { slug: "trending", name: "رائج", type: "kind", queryValue: "trending" },
-      { slug: "latest", name: "الأحدث", type: "kind", queryValue: "latest" },
-      { slug: "ongoing", name: "مستمر", type: "kind", queryValue: "ongoing" },
-      { slug: "completed", name: "مكتمل", type: "kind", queryValue: "completed" },
-      { slug: "ranking", name: "التصنيف", type: "kind", queryValue: "ranking" },
-    ];
-  }
-
-  if (sourceId === "novelphoenix") {
-    return [
-      { slug: "all", name: "الكل", type: "kind" },
-      { slug: "popular", name: "الأكثر شعبية", type: "kind", queryValue: "popular" },
-      { slug: "updates", name: "التحديثات", type: "kind", queryValue: "updates" },
-      { slug: "latest", name: "إصدارات حديثة", type: "kind", queryValue: "latest" },
-      { slug: "ongoing", name: "مستمر", type: "kind", queryValue: "ongoing" },
-      { slug: "completed", name: "مكتمل", type: "kind", queryValue: "completed" },
-      { slug: "ranking", name: "التصنيف", type: "kind", queryValue: "ranking" },
-    ];
-  }
-
   const profile = sourceProfiles[sourceId];
   if (profile?.contentTypes?.includes("manga") && profile?.contentTypes?.includes("novel")) {
     return [
@@ -384,8 +361,8 @@ export function resolveSourceId(item) {
   if (item?.sourceId === "coflix") return DEFAULT_SOURCE_ID;
   if (item?.source === "Dilar") return "dilar";
   if (item?.sourceId === "dilar") return "dilar";
-  if (item?.source === "MangaForFree") return DEFAULT_SOURCE_ID;
-  if (item?.sourceId === "mangaforfree") return DEFAULT_SOURCE_ID;
+  if (item?.source === "MangaForFree") return "mangaforfree";
+  if (item?.sourceId === "mangaforfree") return "mangaforfree";
   if (item?.source === "Arabs Hentai") return DEFAULT_SOURCE_ID;
   if (item?.sourceId === "arabshentai") return DEFAULT_SOURCE_ID;
   if (item?.source === "HentaiRead") return DEFAULT_SOURCE_ID;
@@ -396,9 +373,9 @@ export function resolveSourceId(item) {
   if (item?.sourceId === "mangadistrict") return DEFAULT_SOURCE_ID;
   if (item?.source === "ManhwaRead") return DEFAULT_SOURCE_ID;
   if (item?.sourceId === "manhwaread") return DEFAULT_SOURCE_ID;
-  if (item?.source === "WTR-LAB") return "wtrlab";
-  if (item?.sourceId === "wtrlab") return "wtrlab";
-  if (item?.source === "Novel Phoenix") return "novelphoenix";
-  if (item?.sourceId === "novelphoenix") return "novelphoenix";
+  if (item?.source === "WTR-LAB") return DEFAULT_SOURCE_ID;
+  if (item?.sourceId === "wtrlab") return DEFAULT_SOURCE_ID;
+  if (item?.source === "Novel Phoenix") return DEFAULT_SOURCE_ID;
+  if (item?.sourceId === "novelphoenix") return DEFAULT_SOURCE_ID;
   return DEFAULT_SOURCE_ID;
 }

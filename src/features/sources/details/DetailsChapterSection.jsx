@@ -1,7 +1,8 @@
 import React from "react";
-import { ArrowUpDown, BookOpen, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Lock, Search } from "lucide-react";
+import { ArrowUpDown, BookOpen, Check, ChevronLeft, ChevronRight, Download, ExternalLink, Lock, Pencil, Search, Trash2 } from "lucide-react";
 import { AccessibleSearchField } from "../../../components/ui/AccessibleSearchField";
 import { ChipFilterBar, ChipFilterButton } from "../../../components/ui/ChipFilterBar";
+import { FoldFilter } from "../../../components/ui/FoldFilter";
 import { ChapterListSkeleton } from "../../../components/ui/ContentSkeleton";
 import { UnlockCountdown } from "../../../components/media/UnlockCountdown";
 import { useI18n } from "../../../i18n/I18nProvider";
@@ -40,10 +41,13 @@ function ChapterListRow({
   onDownload,
   downloaded = false,
   downloading = false,
+  queued = false,
   downloadMediaKey = "novel",
   presentation,
   activeAudioLanguage = "",
   chapterReadEntries = [],
+  onEdit,
+  onDelete,
 }) {
   const { t } = useI18n();
   const isPaid = isDetailsChapterPaid(sourceId, chapter);
@@ -60,8 +64,12 @@ function ChapterListRow({
       ? (chapter.lockReason === "sky-app" ? t("details.skyAppOnly") : t("details.requiresPurchase", { source: sourceName }))
       : publishedLabel || "";
 
+  const toolCount = Number(Boolean(onDownload && !blocked && !isPaid)) + Number(Boolean(onEdit)) + Number(Boolean(onDelete));
+  const wrapClass = toolCount
+    ? `chapter-row-wrap${toolCount > 1 ? " chapter-row-wrap--tools" : ""}${toolCount > 2 ? " chapter-row-wrap--tools-3" : ""}`
+    : undefined;
   return (
-    <div className={onDownload ? "chapter-row-wrap" : undefined}>
+    <div className={wrapClass}>
       <button
         className={`chapter-row ${isPaid ? "chapter-row--locked" : ""}${showRead ? " chapter-row--read" : ""}${inProgress ? " chapter-row--progress" : ""}${presentation.isVideo ? " chapter-row--video" : ""}`}
         onPointerDown={() => { if (!blocked && !isPaid) onPrefetch?.(chapter); }}
@@ -90,6 +98,16 @@ function ChapterListRow({
               <span>{t("details.chapterRead")}</span>
             </span>
           ) : null}
+          {downloading ? (
+            <span className="chapter-badge chapter-badge--downloading">
+              <span>{t("downloads.status.downloading")}</span>
+            </span>
+          ) : null}
+          {queued && !downloading ? (
+            <span className="chapter-badge chapter-badge--queued">
+              <span>{t("downloads.status.queued")}</span>
+            </span>
+          ) : null}
         </span>
         {blocked ? <UnlockCountdown unlockAt={chapter.unlockAt} className="chapter-row__countdown" /> : null}
         {inProgress ? <small className="chapter-row__progress">{progress}%</small> : null}
@@ -113,8 +131,8 @@ function ChapterListRow({
       {onDownload && !blocked && !isPaid ? (
         <button
           type="button"
-          className={`chapter-row__download${downloaded ? " is-complete" : ""}`}
-          disabled={downloading}
+          className={`chapter-row__download${downloaded ? " is-complete" : ""}${downloading ? " is-downloading" : ""}`}
+          disabled={downloading || queued}
           onClick={(event) => {
             event.stopPropagation();
             onDownload(chapter);
@@ -122,6 +140,32 @@ function ChapterListRow({
           aria-label={downloaded ? t(`downloads.${downloadMediaKey}.alreadySaved`) : t(`downloads.${downloadMediaKey}.downloadChapter`)}
         >
           <Download size={15} aria-hidden="true" />
+        </button>
+      ) : null}
+      {onEdit ? (
+        <button
+          type="button"
+          className="chapter-row__edit"
+          onClick={(event) => {
+            event.stopPropagation();
+            onEdit(chapter);
+          }}
+          aria-label={t("sources.local.editChapter")}
+        >
+          <Pencil size={15} aria-hidden="true" />
+        </button>
+      ) : null}
+      {onDelete ? (
+        <button
+          type="button"
+          className="chapter-row__delete"
+          onClick={(event) => {
+            event.stopPropagation();
+            onDelete(chapter);
+          }}
+          aria-label={t("sources.local.deleteChapter")}
+        >
+          <Trash2 size={15} aria-hidden="true" />
         </button>
       ) : null}
     </div>
@@ -155,9 +199,12 @@ export function DetailsChapterSection({
   onPrefetchChapter,
   onDownloadChapter,
   downloadedChapterUrls = null,
+  getChapterDownloadStatus = null,
   downloadMediaKey = "novel",
   seriesUrl = "",
   chapterReadEntries = [],
+  onEditChapter,
+  onDeleteChapter,
 }) {
   const { t } = useI18n();
 
@@ -196,21 +243,28 @@ export function DetailsChapterSection({
             </div>
           )}
           {chapterAuthors.length > 0 && (
-            <ChipFilterBar variant="segmented" className="details-chapter-author-filter" role="group" ariaLabel={t("details.authorFilterAria")}>
-              {chapterAuthors.map((author) => (
-                <ChipFilterButton
-                  key={author}
-                  active={chapterAuthor === author}
-                  onClick={() => onChapterAuthorChange(author)}
-                >
-                  {author}
-                </ChipFilterButton>
-              ))}
-            </ChipFilterBar>
+            <FoldFilter summary={chapterAuthor || t("common.all")} ariaLabel={t("details.authorFilterAria")}>
+              <ChipFilterBar variant="segmented" className="details-chapter-author-filter" role="group" ariaLabel={t("details.authorFilterAria")}>
+                {chapterAuthors.map((author) => (
+                  <ChipFilterButton
+                    key={author}
+                    active={chapterAuthor === author}
+                    onClick={() => onChapterAuthorChange(author)}
+                  >
+                    {author}
+                  </ChipFilterButton>
+                ))}
+              </ChipFilterBar>
+            </FoldFilter>
           )}
           {pagedChapters.length ? (
             <div className="chapter-list live-chapter-list">
-              {pagedChapters.map((chapter) => (
+              {pagedChapters.map((chapter) => {
+                const downloadStatus = getChapterDownloadStatus?.(chapter.url)
+                  || (onDownloadChapter && isChapterOfflineStatus(downloadedChapterUrls, sourceId, seriesUrl, chapter.url)
+                    ? "complete"
+                    : null);
+                return (
                 <ChapterListRow
                   key={chapter.url}
                   chapter={chapter}
@@ -220,14 +274,18 @@ export function DetailsChapterSection({
                   onOpen={onOpenChapter}
                   onPrefetch={onPrefetchChapter}
                   onDownload={onDownloadChapter}
-                  downloaded={onDownloadChapter ? isChapterOfflineStatus(downloadedChapterUrls, sourceId, seriesUrl, chapter.url) : false}
-                  downloading={false}
+                  downloaded={downloadStatus === "complete"}
+                  downloading={downloadStatus === "downloading"}
+                  queued={downloadStatus === "queued"}
                   downloadMediaKey={downloadMediaKey}
                   presentation={presentation}
                   activeAudioLanguage={audioLanguage}
                   chapterReadEntries={chapterReadEntries}
+                  onEdit={onEditChapter}
+                  onDelete={onDeleteChapter}
                 />
-              ))}
+                );
+              })}
             </div>
           ) : chapters.length ? (
             <div className="empty-state empty-state--compact">

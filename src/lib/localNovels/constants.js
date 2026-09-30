@@ -1,0 +1,11 @@
+export const LOCAL_NOVEL_SOURCE_ID = "localnovel";
+export const LOCAL_NOVELS_CHANGED = "local-novels-changed";
+export const LOCAL_NOVEL_ORIGIN = "https://local.invalid";
+export const LOCAL_NOVEL_LIBRARY_KEY = "living-archive:local-novels";
+export const LOCAL_NOVEL_COVER_PREFIX = "living-archive:local-cover:";
+export const LOCAL_NOVEL_CHAPTER_PREFIX = "living-archive:local-chapter:";
+export const LOCAL_NOVEL_PAGE_SIZE = 24;
+export const LOCAL_NOVEL_TITLE_MAX = 120;
+export const LOCAL_NOVEL_CHAPTER_NAME_MAX = 80;
+export const LOCAL_NOVEL_CHAPTER_TEXT_MAX = 400_000;
+export const LOCAL_NOVEL_COVER_MAX_CHARS = 700_000;

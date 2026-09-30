@@ -74,8 +74,9 @@ export function ToastProvider({ children }) {
         className={`app-toast-stack app-toast-stack--${stackInset.mode}`}
         style={{
           top: `${stackInset.top}px`,
-          bottom: "auto",
-          paddingBottom: 0,
+          bottom: `${stackInset.bottom}px`,
+          left: `${stackInset.left}px`,
+          right: `${stackInset.right}px`,
           "--toast-stack-top": `${stackInset.top}px`,
           "--toast-stack-bottom": `${stackInset.bottom}px`,
         }}

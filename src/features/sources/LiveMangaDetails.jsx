@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useDeferredValue, useMemo, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
-import { ArrowRight, Bell, BellRing, Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ExternalLink, Languages, RefreshCw, Wifi } from "lucide-react";
+import { ArrowRight, Bell, BellRing, Bookmark, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ExternalLink, Pencil, Plus, RefreshCw, Share2, Trash2, Wifi } from "lucide-react";
 import { useToast } from "../../components/ui/ToastProvider";
 import { getSourceProfile, resolveSourceId } from "../../config/sources";
 import { isChromebookApp, isNotifiableMediaType, PREFERRED_AUDIO_LANGUAGE } from "../../config/appFlavor";
@@ -28,6 +28,23 @@ import { listTitleChapterReads } from "../../lib/reading/chapterReadLog";
 import { DetailsChapterSection } from "./details/DetailsChapterSection";
 import { DetailsContentSkeleton } from "../../components/ui/ContentSkeleton";
 import { FollowAlertSheet } from "../updates/FollowAlertSheet";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
+import { LocalChapterComposer, LocalNovelComposer } from "../localNovels/LocalNovelComposer";
+import { LocalNovelShareSheet } from "../localNovels/LocalNovelShareSheet";
+import { LOCAL_NOVEL_SOURCE_ID, LOCAL_NOVELS_CHANGED } from "../../lib/localNovels/constants.js";
+import {
+  addLocalChapter,
+  deleteLocalChapter,
+  deleteLocalNovel,
+  listLocalNovels,
+  nextLocalChapterNumber,
+  readLocalChapterParagraphs,
+  updateLocalChapter,
+  updateLocalNovel,
+} from "../../lib/localNovels/localNovelStore.js";
+import { shareLocalNovel } from "../../lib/localNovels/localNovelTransfer.js";
+import { parseLocalNovelUrl } from "../../lib/localNovels/localNovelSource.js";
+import { FoldFilter } from "../../components/ui/FoldFilter";
 import { contentTypes, resolveBookmarkType } from "./contentTypes";
 import { burstSakuraFrom } from "../../lib/sakura/burst";
 import { getMediaPresentation } from "./mediaPresentation";
@@ -54,8 +71,12 @@ import { isNativeMobileApp } from "../../lib/platform/nativeAppLayout";
 import { liveReaderPrefetchOptions, prefetchReaderChapter } from "../../lib/reading/readerChapterCache.js";
 import { chapterMatchesQuery } from "../../lib/reading/chapterListQuery.js";
 import { useNovelDownloads } from "../../lib/downloads/useNovelDownloads.js";
+import { useBackgroundDownloadJobs } from "../../hooks/useBackgroundDownloadJobs.js";
 import { estimateDownloadBatch } from "../../lib/downloads/chapterDownloadService.js";
 import { chapterRangeOptionLabel, sortChaptersAsc } from "../../lib/downloads/chapterDownloadRange.js";
+import { buildDownloadId, normalizeDownloads } from "../../lib/downloads/downloadsModel.js";
+import { resolveDetailsChapterDownloadStatus } from "../../lib/downloads/downloadChapterView.js";
+import { isActiveBackgroundJobStatus } from "../../lib/downloads/backgroundDownloadJobModel.js";
 import {
   getNotificationPermissionStatus,
   isSystemNotificationsAvailable,
@@ -75,9 +96,9 @@ function isMetadataAltTitle(value) {
   const text = String(value || "").trim();
   if (!text) return true;
   const compact = text.replace(/\s/g, "");
-  if (/^(VF\+VOSTFR|VOSTFR\+VF|VOSTFR|VF)([·•|,/\-].*)?$/i.test(compact)) return true;
+  if (/^(VF\+VOSTFR|VOSTFR\+VF|VOSTFR|VF)([·•|,/-].*)?$/i.test(compact)) return true;
   if (/(VF|VOSTFR).*(Ep|Ép|HD|4K)/i.test(text)) return true;
-  if (/^\d{4}(\s*[·•|,/\-].*)?$/i.test(text) && text.length < 48) return true;
+  if (/^\d{4}(\s*[·•|,/-].*)?$/i.test(text) && text.length < 48) return true;
   if (/^(Ep|Ép)\.?\s*\d+/i.test(text)) return true;
   return false;
 }
@@ -87,11 +108,11 @@ function AudioLanguagePicker({ languages, value, onChange, className = "" }) {
   if (!languages.length) return null;
 
   return (
-    <div className={`details-audio-language ${className}`.trim()}>
-      <div className="details-audio-language__head">
-        <Languages size={16} strokeWidth={2} aria-hidden="true" />
-        <span className="details-audio-language__label">{t("details.audioVersion")}</span>
-      </div>
+    <FoldFilter
+      className={`details-audio-language ${className}`.trim()}
+      summary={AUDIO_LANGUAGE_LABELS[value] || value || t("common.all")}
+      ariaLabel={t("details.audioVersionAria")}
+    >
       <div
         className="details-audio-toggle"
         role="group"
@@ -110,7 +131,7 @@ function AudioLanguagePicker({ languages, value, onChange, className = "" }) {
           </button>
         ))}
       </div>
-    </div>
+    </FoldFilter>
   );
 }
 
@@ -124,13 +145,11 @@ function RelatedMoviesRow({ items, onOpen, mediaType, layout = "scroll" }) {
   const scrollerRef = useRef(null);
   const [canScrollBack, setCanScrollBack] = useState(false);
   const [canScrollForward, setCanScrollForward] = useState(false);
-  if (!items.length) return null;
   const isSeries = mediaType === "series";
   const isSeasonsCarousel = layout === "seasons-carousel";
   const rtl = dir === "rtl";
   const PreviousIcon = rtl ? ChevronRight : ChevronLeft;
   const NextIcon = rtl ? ChevronLeft : ChevronRight;
-
   const updateScrollState = useCallback(() => {
     const node = scrollerRef.current;
     if (!node) return;
@@ -151,6 +170,8 @@ function RelatedMoviesRow({ items, onOpen, mediaType, layout = "scroll" }) {
       observer?.disconnect();
     };
   }, [items, updateScrollState]);
+
+  if (!items.length) return null;
 
   function scrollSeasons(direction) {
     const node = scrollerRef.current;
@@ -229,6 +250,7 @@ export function LiveMangaDetails({
   const { pushToast } = useToast();
   const { t, dir } = useI18n();
   const novelDownloads = useNovelDownloads();
+  const { backgroundJobs } = useBackgroundDownloadJobs();
   const sourceId = resolveSourceId(seed);
   const profile = getSourceProfile(sourceId);
   const [item, setItem] = useState(() => seed);
@@ -244,6 +266,12 @@ export function LiveMangaDetails({
   const [chapterPage, setChapterPage] = useState(1);
   const [followSheetOpen, setFollowSheetOpen] = useState(false);
   const [downloadSheetOpen, setDownloadSheetOpen] = useState(false);
+  const [novelEditorOpen, setNovelEditorOpen] = useState(false);
+  const [chapterDraft, setChapterDraft] = useState(null);
+  const [deleteNovelOpen, setDeleteNovelOpen] = useState(false);
+  const [sharingNovel, setSharingNovel] = useState(false);
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
+  const [chapterToDelete, setChapterToDelete] = useState(null);
   const [downloadConfirm, setDownloadConfirm] = useState(null);
   const [serverPicker, setServerPicker] = useState(null);
   const [audioLanguage, setAudioLanguage] = useState(PREFERRED_AUDIO_LANGUAGE);
@@ -303,6 +331,17 @@ export function LiveMangaDetails({
     }
   }, [pushToast, seed, sourceId, t]);
 
+  useEffect(() => {
+    if (sourceId !== LOCAL_NOVEL_SOURCE_ID) return undefined;
+    const currentId = parseLocalNovelUrl(seed?.url || "")?.novelId || "";
+    const onChange = (event) => {
+      if (event.detail?.removed && event.detail.novelId === currentId) return;
+      void loadDetails();
+    };
+    window.addEventListener(LOCAL_NOVELS_CHANGED, onChange);
+    return () => window.removeEventListener(LOCAL_NOVELS_CHANGED, onChange);
+  }, [sourceId, seed?.url, loadDetails]);
+
   const handlePullRefresh = useCallback(async () => {
     await runAppPullRefresh();
     await loadDetails();
@@ -330,9 +369,9 @@ export function LiveMangaDetails({
     setAudioLanguage(PREFERRED_AUDIO_LANGUAGE);
     loadDetails();
     return () => { loadGeneration.current += 1; };
-  }, [seed.url, sourceId, loadDetails]);
+  }, [seed, sourceId, loadDetails]);
 
-  const chapters = item.chapters || [];
+  const chapters = useMemo(() => item.chapters || [], [item.chapters]);
   const chapterReadEntries = useMemo(() => {
     void progressRefresh;
     return listTitleChapterReads(chapterReadLog, getTitleReadingKey(item), readingProgress);
@@ -375,11 +414,14 @@ export function LiveMangaDetails({
   const presentation = getMediaPresentation(mediaType);
   const isNovel = presentation.isNovel;
   const isVideo = presentation.isVideo;
-  const supportsOfflineDownload = !isVideo;
+  const supportsOfflineDownload = !isVideo && sourceId !== LOCAL_NOVEL_SOURCE_ID;
   const downloadMediaKey = isNovel ? "novel" : "manga";
   const resolvedChapterPageSize = resolveVideoDetailsChapterPageSize(sourceId, mediaType, chapterPageSize);
   const totalChapterPages = Math.max(1, Math.ceil(filteredChapters.length / resolvedChapterPageSize));
-  const pagedChapters = filteredChapters.slice((chapterPage - 1) * resolvedChapterPageSize, chapterPage * resolvedChapterPageSize);
+  const pagedChapters = useMemo(
+    () => filteredChapters.slice((chapterPage - 1) * resolvedChapterPageSize, chapterPage * resolvedChapterPageSize),
+    [filteredChapters, chapterPage, resolvedChapterPageSize],
+  );
 
   useEffect(() => { if (chapterPage > totalChapterPages) setChapterPage(totalChapterPages); }, [chapterPage, totalChapterPages]);
 
@@ -460,6 +502,9 @@ export function LiveMangaDetails({
   const canFollowUpdates = Boolean(chapterFollow) && isNotifiableMediaType(mediaType);
   const showChapterList = shouldShowChapterList(mediaType, chapters.length);
   const showChapterListSection = showChapterList || (status === "loading" && !isMoviePage);
+  const localNovelRef = sourceId === LOCAL_NOVEL_SOURCE_ID
+    ? parseLocalNovelUrl(item?.url || seed?.url || "")
+    : null;
   const showAbout = Boolean(item.summary) || categories.length > 0 || tags.length > 0;
   const showActionHubInDock = status === "ready" && !isMoviePage;
   const showMovieActionsInDock = status === "ready" && isMoviePage;
@@ -468,16 +513,14 @@ export function LiveMangaDetails({
   const showRelatedMoviesInSidebar = isVideo && onOpenRelated && isMoviePage && relatedItems.length > 0;
   const showRelatedSeasonsRow = isVideo && onOpenRelated && isSeriesPage && relatedItems.length > 0;
 
-  function resolveChapter(chapter) {
-    return applyAudioLanguageToChapter(chapter, audioLanguage, sourceId);
-  }
+  const resolveChapter = useCallback((chapter) => (
+    applyAudioLanguageToChapter(chapter, audioLanguage, sourceId)
+  ), [audioLanguage, sourceId]);
 
-  function chapterFetchOptions(chapter) {
-    return {
-      contentApi: chapter?.contentApi,
-      language: chapter?.preferredAudioLanguage || audioLanguage || "",
-    };
-  }
+  const chapterFetchOptions = useCallback((chapter) => ({
+    contentApi: chapter?.contentApi,
+    language: chapter?.preferredAudioLanguage || audioLanguage || "",
+  }), [audioLanguage]);
 
   useEffect(() => {
     if (!isVideo) return undefined;
@@ -505,7 +548,7 @@ export function LiveMangaDetails({
       }
     }
     return urls;
-  }, [continueChapter?.url, firstChapter?.url, pagedChapters]);
+  }, [continueChapter, firstChapter, pagedChapters]);
 
   useEffect(() => {
     if (!isVideo || status !== "ready" || !prefetchChapterUrls.length) return undefined;
@@ -520,7 +563,7 @@ export function LiveMangaDetails({
       prefetchSourceChapter(sourceId, resolved.url, opts);
     }
     return undefined;
-  }, [isVideo, status, sourceId, audioLanguage, prefetchChapterUrls]);
+  }, [isVideo, status, sourceId, audioLanguage, prefetchChapterUrls, continueChapter, firstChapter, pagedChapters, resolveChapter, chapterFetchOptions]);
 
   function prefetchChapter(chapter) {
     const resolved = resolveChapter(chapter);
@@ -663,7 +706,7 @@ export function LiveMangaDetails({
       downloadMangaItem,
       novelDownloads.rawDownloads,
     );
-  }, [downloadMangaItem, downloadTargetChapter, novelDownloads.rawDownloads, sourceId, supportsOfflineDownload]);
+  }, [downloadMangaItem, downloadTargetChapter, novelDownloads.rawDownloads, sourceId, supportsOfflineDownload, resolveChapter]);
 
   const allDownloadEstimate = useMemo(() => {
     if (!supportsOfflineDownload || !downloadableChapters.length) return null;
@@ -673,20 +716,41 @@ export function LiveMangaDetails({
       downloadMangaItem,
       novelDownloads.rawDownloads,
     );
-  }, [downloadMangaItem, downloadableChapters, novelDownloads.rawDownloads, sourceId, supportsOfflineDownload]);
+  }, [downloadMangaItem, downloadableChapters, novelDownloads.rawDownloads, sourceId, supportsOfflineDownload, resolveChapter]);
 
   const resolvedDownloadableChapters = useMemo(
-    () => downloadableChapters.map((chapter) => resolveChapter(chapter)),
-    [downloadableChapters],
+    () => sortChaptersAsc(downloadableChapters.map((chapter) => resolveChapter(chapter))),
+    [downloadableChapters, resolveChapter],
   );
 
+  const backgroundDownloadJob = backgroundJobs[buildDownloadId(sourceId, item.url)] || null;
+  const backgroundDownloadProgress = novelDownloads.getBackgroundProgressForItem(downloadMangaItem);
+  const storedDownloadChaptersByUrl = useMemo(() => {
+    const store = normalizeDownloads(novelDownloads.rawDownloads);
+    const entry = store.items.find((downloadItem) => downloadItem.id === buildDownloadId(sourceId, item.url));
+    return new Map((entry?.chapters || []).map((chapter) => [chapter.url, chapter]));
+  }, [item.url, novelDownloads.rawDownloads, sourceId]);
+
+  const getChapterDownloadStatus = useCallback((chapterUrl) => (
+    resolveDetailsChapterDownloadStatus(chapterUrl, {
+      job: backgroundDownloadJob,
+      storedChapter: storedDownloadChaptersByUrl.get(chapterUrl),
+    })
+  ), [backgroundDownloadJob, storedDownloadChaptersByUrl]);
+
+  const firstReadableDownloadedChapter = useMemo(() => {
+    const sorted = sortChaptersAsc(downloadableChapters);
+    return sorted.find((chapter) => getChapterDownloadStatus(chapter.url) === "complete") || null;
+  }, [downloadableChapters, getChapterDownloadStatus]);
+
+  const loadBackgroundProgressForItem = novelDownloads.loadBackgroundProgressForItem;
   useEffect(() => {
     if (!downloadSheetOpen) return;
-    void novelDownloads.loadBackgroundProgressForItem(downloadMangaItem);
+    void loadBackgroundProgressForItem(downloadMangaItem);
   }, [
     downloadSheetOpen,
     downloadMangaItem,
-    novelDownloads.loadBackgroundProgressForItem,
+    loadBackgroundProgressForItem,
   ]);
 
   function buildRangeSummary(chapters) {
@@ -702,7 +766,7 @@ export function LiveMangaDetails({
   }
 
   function requestDownloadConfirm(chapters, mode = "chapter") {
-    const resolved = chapters.map((chapter) => resolveChapter(chapter));
+    const resolved = sortChaptersAsc(chapters.map((chapter) => resolveChapter(chapter)));
     const estimate = estimateDownloadBatch(
       sourceId,
       resolved,
@@ -728,14 +792,24 @@ export function LiveMangaDetails({
     try {
       if (mode === "all" || mode === "range") {
         await novelDownloads.downloadAllInBackground(downloadMangaItem, chapters);
-        pushToast({ type: "info", message: t("downloads.backgroundStarted") });
+        pushToast({
+          type: "info",
+          message: t("downloads.backgroundStartedSequential", { count: chapters.length }),
+        });
         setDownloadSheetOpen(false);
       } else {
         await novelDownloads.downloadChapter(downloadMangaItem, chapters[0]);
         pushToast({ type: "success", message: t(`downloads.${downloadMediaKey}.chapterSaved`) });
         if (mode === "sheet-chapter") setDownloadSheetOpen(false);
       }
-    } catch {
+    } catch (error) {
+      console.error("[download] ui.confirm.failed", {
+        sourceId,
+        title: downloadMangaItem?.title,
+        mode,
+        message: error?.message || String(error),
+        stack: error?.stack || "",
+      });
       pushToast({ type: "error", message: t(`downloads.${downloadMediaKey}.failed`) });
     }
   }
@@ -881,6 +955,7 @@ export function LiveMangaDetails({
         )}
         <div className="details-hero__nav">
           <button className="icon-button icon-button--glass" onClick={onBack} aria-label={t("common.back")}><ArrowRight size={20} /></button>
+          {localNovelRef ? null : (
           <div className="details-hero__actions">
             <button className={`icon-button icon-button--glass details-favorite ${isFavorite ? "active" : ""}`} onClick={(event) => { if (!isFavorite) burstSakuraFrom(event.currentTarget); onToggleFavorite(item); }} aria-label={isFavorite ? t("reader.header.removeFavorite") : t("reader.header.addFavorite")} aria-pressed={isFavorite}><Bookmark size={19} fill={isFavorite ? "currentColor" : "none"} /></button>
             {canFollowUpdates && (
@@ -896,6 +971,7 @@ export function LiveMangaDetails({
             )}
             <a className="icon-button icon-button--glass" href={seed.url} target="_blank" rel="noopener noreferrer" aria-label={t("details.openInSource")}><ExternalLink size={19} /></a>
           </div>
+          )}
         </div>
         <DetailsCinematicHero
           heroLayout={heroLayout}
@@ -977,6 +1053,60 @@ export function LiveMangaDetails({
           )}
         </>}
         {showChapterListSection && status !== "error" && (
+          <>
+            {backgroundDownloadProgress
+              && isActiveBackgroundJobStatus(backgroundDownloadProgress.status) ? (
+              <div className="download-background-banner" role="status">
+                <p>{t("downloads.backgroundReadWhileDownloading", {
+                  done: backgroundDownloadProgress.completed,
+                  total: backgroundDownloadProgress.total,
+                })}</p>
+                {firstReadableDownloadedChapter ? (
+                  <button
+                    type="button"
+                    className="download-background-banner__read"
+                    onClick={() => openChapter(firstReadableDownloadedChapter)}
+                  >
+                    {t("downloads.readDownloadedChapter", {
+                      chapter: chapterRangeOptionLabel(resolveChapter(firstReadableDownloadedChapter)),
+                    })}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          {localNovelRef?.novelId ? (
+            <div className="local-novel-actions">
+              <button type="button" className="local-novel-actions__edit" onClick={() => setNovelEditorOpen(true)}>
+                <Pencil size={16} aria-hidden="true" />
+                {t("sources.local.editNovel")}
+              </button>
+              <button
+                type="button"
+                className="button button--primary"
+                onClick={async () => {
+                  const novel = (await listLocalNovels()).find((entry) => entry.id === localNovelRef.novelId);
+                  const next = nextLocalChapterNumber(novel?.chapters || []);
+                  setChapterDraft({ number: String(next), name: "", text: "" });
+                }}
+              >
+                <Plus size={16} aria-hidden="true" />
+                {t("sources.local.addChapter")}
+              </button>
+              <button
+                type="button"
+                className="local-novel-actions__share"
+                disabled={sharingNovel}
+                onClick={() => setShareSheetOpen(true)}
+              >
+                <Share2 size={16} aria-hidden="true" />
+                {t("sources.local.shareNovel")}
+              </button>
+              <button type="button" className="local-novel-actions__delete" onClick={() => setDeleteNovelOpen(true)}>
+                <Trash2 size={16} aria-hidden="true" />
+                {t("sources.local.deleteNovel")}
+              </button>
+            </div>
+          ) : null}
           <DetailsChapterSection
             status={status}
             isChromebookApp={isChromebookApp}
@@ -1004,10 +1134,24 @@ export function LiveMangaDetails({
             onPrefetchChapter={prefetchChapter}
             onDownloadChapter={supportsOfflineDownload ? handleDownloadListedChapter : undefined}
             downloadedChapterUrls={supportsOfflineDownload ? novelDownloads.rawDownloads : null}
+            getChapterDownloadStatus={supportsOfflineDownload ? getChapterDownloadStatus : null}
             downloadMediaKey={downloadMediaKey}
             seriesUrl={item.url}
             chapterReadEntries={chapterReadEntries}
+            onEditChapter={localNovelRef?.novelId ? async (chapter) => {
+              const parsed = parseLocalNovelUrl(chapter?.url || "");
+              if (!parsed?.chapterId) return;
+              const paragraphs = await readLocalChapterParagraphs(parsed.novelId, parsed.chapterId);
+              setChapterDraft({
+                id: parsed.chapterId,
+                number: String(chapter.number || ""),
+                name: chapter.name || "",
+                text: paragraphs.join("\n\n"),
+              });
+            } : undefined}
+            onDeleteChapter={localNovelRef?.novelId ? setChapterToDelete : undefined}
           />
+          </>
         )}
       </main>
     </div>
@@ -1072,6 +1216,86 @@ export function LiveMangaDetails({
           onClose={() => setFollowSheetOpen(false)}
         />
       )}
+      {shareSheetOpen && localNovelRef?.novelId ? (
+        <LocalNovelShareSheet
+          busy={sharingNovel}
+          onClose={() => { if (!sharingNovel) setShareSheetOpen(false); }}
+          onShare={async (format) => {
+            if (sharingNovel) return;
+            setSharingNovel(true);
+            try {
+              const mode = await shareLocalNovel(localNovelRef.novelId, format);
+              setShareSheetOpen(false);
+              pushToast({
+                type: "success",
+                message: t(mode === "shared" ? "sources.local.sharedNovel" : "sources.local.exportedNovel"),
+              });
+            } catch (error) {
+              if (error?.name !== "AbortError") {
+                pushToast({ type: "error", message: t("sources.local.shareFailed") });
+              }
+            } finally {
+              setSharingNovel(false);
+            }
+          }}
+        />
+      ) : null}
+      {novelEditorOpen && localNovelRef?.novelId ? (
+        <LocalNovelComposer
+          initial={{ title: item.title, cover: item.cover }}
+          onClose={() => setNovelEditorOpen(false)}
+          onSubmit={async (payload) => {
+            await updateLocalNovel(localNovelRef.novelId, payload);
+            setNovelEditorOpen(false);
+            pushToast({ type: "success", message: t("sources.local.updatedNovel") });
+          }}
+        />
+      ) : null}
+      {chapterDraft && localNovelRef?.novelId ? (
+        <LocalChapterComposer
+          initial={chapterDraft}
+          onClose={() => setChapterDraft(null)}
+          onSubmit={async (payload) => {
+            if (chapterDraft.id) {
+              await updateLocalChapter(localNovelRef.novelId, chapterDraft.id, payload);
+              pushToast({ type: "success", message: t("sources.local.updatedChapter") });
+            } else {
+              await addLocalChapter(localNovelRef.novelId, payload);
+              pushToast({ type: "success", message: t("sources.local.savedChapter") });
+            }
+            setChapterDraft(null);
+          }}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={deleteNovelOpen}
+        tone="danger"
+        title={t("sources.local.deleteNovelTitle")}
+        description={t("sources.local.deleteNovelHint")}
+        confirmLabel={t("sources.local.deleteNovel")}
+        onCancel={() => setDeleteNovelOpen(false)}
+        onConfirm={async () => {
+          if (!localNovelRef?.novelId) return;
+          await deleteLocalNovel(localNovelRef.novelId);
+          setDeleteNovelOpen(false);
+          onBack();
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(chapterToDelete)}
+        tone="danger"
+        title={t("sources.local.deleteChapterTitle")}
+        description={t("sources.local.deleteChapterHint")}
+        confirmLabel={t("sources.local.deleteChapter")}
+        onCancel={() => setChapterToDelete(null)}
+        onConfirm={async () => {
+          const parsed = parseLocalNovelUrl(chapterToDelete?.url || "");
+          if (parsed?.novelId && parsed.chapterId) {
+            await deleteLocalChapter(parsed.novelId, parsed.chapterId);
+          }
+          setChapterToDelete(null);
+        }}
+      />
     </>
   );
 }

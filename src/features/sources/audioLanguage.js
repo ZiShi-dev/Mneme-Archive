@@ -1,8 +1,6 @@
 import { isChromebookApp, PREFERRED_AUDIO_LANGUAGE } from "../../config/appFlavor.js";
 import { isVideoCatalogSource } from "./videoCatalog.js";
 
-const AUDIO_SOURCES = new Set(["wiflix", "frenchstream"]);
-
 export const AUDIO_LANGUAGE_LABELS = {
   VF: "VF",
   VOSTFR: "VOSTFR",

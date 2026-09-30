@@ -10,7 +10,6 @@ import { CHROME_IDLE_MS, FULLSCREEN_CHROME_IDLE_MS, NETFLIX_CHROME_IDLE_MS, CHRO
 export function useVideoCinemaChrome({
   playback,
   embedMode,
-  usePlyrPlayer,
   playing,
   plyrInstance,
   plyrInstanceRef,
@@ -150,7 +149,7 @@ export function useVideoCinemaChrome({
       activateCinemaMode();
     }
     return undefined;
-  }, [activateCinemaMode, isChromebookApp, isVideoImmersive, netflixMode, phoneLandscape, playback?.url]);
+  }, [activateCinemaMode, isVideoImmersive, netflixMode, phoneLandscape, playback]);
 
   useEffect(() => {
     if (!embedMode) return undefined;
@@ -265,7 +264,7 @@ export function useVideoCinemaChrome({
     && typeof HTMLVideoElement !== "undefined"
     && typeof HTMLVideoElement.prototype.requestPictureInPicture === "function";
 
-  async function exitCinemaMode() {
+  const exitCinemaMode = useCallback(async () => {
     const plyr = plyrInstanceRef.current;
     if (plyr?.fullscreen?.active) {
       plyr.fullscreen.exit();
@@ -282,9 +281,9 @@ export function useVideoCinemaChrome({
     setImmersiveMode(false);
     setIsFullscreen(false);
     setNativeFullscreen(false);
-  }
+  }, [plyrInstanceRef, syncCinemaDom]);
 
-  async function requestNativeFullscreen(videoRef) {
+  const requestNativeFullscreen = useCallback(async (videoRef) => {
     const root = fullscreenRootRef.current;
     const plyr = plyrInstanceRef.current;
 
@@ -311,7 +310,7 @@ export function useVideoCinemaChrome({
     }
 
     return false;
-  }
+  }, [plyrInstanceRef]);
 
   const requestFullscreen = useCallback(async (videoRef) => {
     const root = fullscreenRootRef.current;
@@ -355,7 +354,7 @@ export function useVideoCinemaChrome({
 
     activateCinemaMode();
     lockLandscapeOrientation().catch(() => {});
-  }, [activateCinemaMode, cinemaMode, immersiveMode, isFullscreen, netflixMode, plyrInstanceRef]);
+  }, [activateCinemaMode, cinemaMode, exitCinemaMode, immersiveMode, isFullscreen, netflixMode, plyrInstanceRef, requestNativeFullscreen]);
 
   const handleChromeInteractionStart = useCallback(() => {
     chromeInteractingRef.current = true;

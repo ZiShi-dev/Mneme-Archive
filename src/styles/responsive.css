@@ -409,26 +409,25 @@
   width: min(100%, var(--app-frame-max, 430px));
 }
 
-@media (min-width: 821px) {
-  .app-shell:not(.app-shell--desktop):not(.native-app) {
-    align-items: stretch;
-    gap: 0;
-    padding: 0;
-  }
+/* Le bandeau latéral ne tient pas à côté du cadre : la fenêtre navigateur reste une colonne pleine. */
+.app-shell:not(.app-shell--desktop):not(.native-app) {
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+}
 
-  .app-shell:not(.app-shell--desktop):not(.native-app) .desktop-note {
-    display: none;
-  }
+.app-shell:not(.app-shell--desktop):not(.native-app) .desktop-note {
+  display: none;
+}
 
-  .app-shell:not(.app-shell--desktop):not(.native-app) .phone-frame {
-    width: 100%;
-    max-width: none;
-    min-height: 100dvh;
-    margin-inline: auto;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
+.app-shell:not(.app-shell--desktop):not(.native-app) .phone-frame {
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  margin-inline: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .app-shell:not(.app-shell--desktop) .bottom-nav {
@@ -447,6 +446,7 @@ html.bottom-nav-hidden .app-shell:not(.app-shell--desktop) .bottom-nav {
 
 @media (min-width: 1024px) and (min-height: 700px) {
   .app-shell:not(.app-shell--desktop):not(.native-app) .bottom-nav {
+    position: fixed;
     top: max(12px, var(--safe-top));
     bottom: auto;
     left: 50%;

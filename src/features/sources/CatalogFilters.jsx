@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Check, LayoutGrid, Search, Tag, X } from "lucide-react";
+import { Check, LayoutGrid, Search, Tag } from "lucide-react";
 import { useI18n } from "../../i18n/I18nProvider";
 import { AUDIO_LANGUAGE_LABELS } from "./audioLanguage";
 import { localizeCatalogKinds } from "./contentTypes";
 import { toggleTaxonomySelection, normalizeTaxonomySelection, isTaxonomySelectionEmpty } from "./catalogView";
 import { ChipFilterBar, ChipFilterButton } from "../../components/ui/ChipFilterBar";
+import { FoldFilter } from "../../components/ui/FoldFilter";
 import { AccessibleSearchField } from "../../components/ui/AccessibleSearchField";
 import { SheetCloseButton } from "../../components/ui/SheetCloseButton";
 import { SheetPortal } from "../../components/ui/SheetPortal";
@@ -81,7 +82,10 @@ export function CatalogFilters({
     return normalized ? entries.filter((entry) => entry.name.toLocaleLowerCase("ar").includes(normalized)) : entries;
   }, [entries, filterQuery]);
 
-  const localizedKinds = useMemo(() => localizeCatalogKinds(kinds), [kinds, t]);
+  const localizedKinds = useMemo(() => {
+    void t;
+    return localizeCatalogKinds(kinds);
+  }, [kinds, t]);
   const hasKinds = localizedKinds.length > 0;
   const showTaxonomyBar = categories.length > 0 || tags.length > 0;
 
@@ -114,6 +118,16 @@ export function CatalogFilters({
   }
 
   if (!showTaxonomyBar && !hasKinds && !showAudioFilter) return null;
+
+  const kindLabel = localizedKinds.find((kind) => kind.slug === selectedKindSlug)?.name || t("common.all");
+  const audioLabel = showAudioFilter && selectedAudioFilter && selectedAudioFilter !== "all"
+    ? AUDIO_LANGUAGE_LABELS[selectedAudioFilter]
+    : "";
+  const taxonomyLabel = [
+    selectedTaxonomies.category?.name,
+    selectedTaxonomies.tag?.name ? `#${selectedTaxonomies.tag.name}` : "",
+  ].filter(Boolean).join(" · ");
+  const catalogSummary = [hasKinds ? kindLabel : "", audioLabel, taxonomyLabel].filter(Boolean).join(" · ") || t("sources.filter");
 
   const chooseKind = (kind) => {
     onSelectKind?.(kind);
@@ -176,8 +190,9 @@ export function CatalogFilters({
 
   return (
     <>
+      <FoldFilter summary={catalogSummary} ariaLabel={t("sources.catalogFilters")}>
       {hasKinds && (
-        <ChipFilterBar variant="segmented" role="group" ariaLabel={t("sources.kind")} label={t("sources.kind")}>
+        <ChipFilterBar className="catalog-kind-filters" role="group" ariaLabel={t("sources.kind")} label={t("sources.kind")}>
           {localizedKinds.map((kind) => (
             <ChipFilterButton
               key={kind.slug}
@@ -190,7 +205,7 @@ export function CatalogFilters({
         </ChipFilterBar>
       )}
       {showAudioFilter && (
-        <ChipFilterBar variant="segmented" role="group" ariaLabel={t("sources.audioFilter")} label={t("sources.audioFilter")}>
+        <ChipFilterBar className="catalog-audio-filters" role="group" ariaLabel={t("sources.audioFilter")} label={t("sources.audioFilter")}>
           <ChipFilterButton
             active={!selectedAudioFilter || selectedAudioFilter === "all"}
             onClick={() => onSelectAudioFilter?.("all")}
@@ -249,6 +264,7 @@ export function CatalogFilters({
         )}
       </ChipFilterBar>
       )}
+      </FoldFilter>
 
       {pickerOpen && (
         <SheetPortal>

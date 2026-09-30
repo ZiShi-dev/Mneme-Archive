@@ -1,16 +1,28 @@
-import { fetchSourceChapter, resolveSourceImageUrl } from "../../features/sources/sourceApi.js";
+import { cacheSourceImageForDownload, fetchSourceChapter } from "../../features/sources/sourceApi.js";
 import { normalizeRemoteImageUrl } from "../../features/sources/coverDisplay.js";
-import { pinCachedImages, deletePinnedImagesForDownload } from "../storage/imageCache.js";
+import {
+  ensurePinnedImagesForDownload,
+  deletePinnedImagesForDownload,
+  resumeImageCacheEviction,
+  suspendImageCacheEviction,
+} from "../storage/imageCache.js";
 import { buildChapterFetchOptions } from "../reading/readerChapterCache.js";
 import { isAzoraChapterBlocked } from "../media/chapterLock.js";
-import { kvGet, kvSet } from "../storage/initStorage.js";
+import { mapPool } from "../updates/concurrency.js";
+import { runSequentialChapterDownloads, cancelDownloadBatch } from "./chapterDownloadBatch.js";
+import { buildDownloadId } from "./downloadsModel.js";
+import { getDownloadConcurrencyLimits } from "./downloadSettings.js";
 import {
-  DOWNLOADS_STORAGE_KEY,
-  EMPTY_DOWNLOADS,
-  buildDownloadId,
-  normalizeDownloads,
-  upsertDownloadChapter,
-} from "./downloadsModel.js";
+  beginDownloadCancellationScope,
+  endDownloadCancellationScope,
+  assertDownloadActive,
+  isDownloadInterrupted,
+} from "./downloadCancellation.js";
+import { downloadError, downloadLog, downloadWarn } from "./downloadDebug.js";
+import {
+  createThrottledProgressReporter,
+  markDownloadChapterProgress,
+} from "./downloadStoreOps.js";
 import {
   buildOfflineChapterKey,
   deleteOfflineChaptersForDownload,
@@ -20,22 +32,14 @@ import {
   saveOfflineChapter,
 } from "./offlineChapterStore.js";
 
-const activeBatches = new Map();
+const MEDIA_TYPE = "manga";
+const MAX_CHAPTER_ATTEMPTS = 3;
+const MAX_PAGE_ATTEMPTS = 3;
 
 function isDownloadableMangaChapter(sourceId, chapter) {
   if (!chapter?.url) return false;
   if (isAzoraChapterBlocked(sourceId, chapter)) return false;
   return !chapter.locked;
-}
-
-function buildItemMeta(item) {
-  return {
-    sourceId: item.sourceId,
-    title: item.title,
-    cover: item.cover,
-    seriesUrl: item.url,
-    mediaType: "manga",
-  };
 }
 
 function pageSrc(page) {
@@ -44,127 +48,246 @@ function pageSrc(page) {
   return page.src || page.url || "";
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function resolvePageConcurrency(pageCount, baseConcurrency) {
+  if (pageCount >= 200) return 1;
+  if (pageCount >= 80) return Math.min(2, baseConcurrency);
+  return baseConcurrency;
+}
+
+async function cacheOnePage(sourceId, src, downloadId) {
+  const normalized = normalizeRemoteImageUrl(src) || src;
+  let lastError = null;
+  for (let attempt = 1; attempt <= MAX_PAGE_ATTEMPTS; attempt += 1) {
+    assertDownloadActive(downloadId);
+    try {
+      await cacheSourceImageForDownload(sourceId, normalized);
+      return;
+    } catch (error) {
+      if (isDownloadInterrupted(error)) throw error;
+      lastError = error;
+      downloadWarn("pages.cache.page_retry", {
+        sourceId,
+        downloadId,
+        attempt,
+        src: String(src).slice(0, 180),
+        message: error?.message,
+      });
+      if (attempt < MAX_PAGE_ATTEMPTS) await sleep(350 * attempt);
+    }
+  }
+  throw lastError || new Error("page_failed");
+}
+
 async function cacheMangaPages(sourceId, pages, downloadId, onProgress) {
   const list = Array.isArray(pages) ? pages : [];
-  if (!list.length) return;
-  const pinnedUrls = [];
+  const tasks = list
+    .map((page) => ({ page, src: pageSrc(page) }))
+    .filter((entry) => entry.src);
+  if (!tasks.length) {
+    downloadWarn("pages.empty", { sourceId, downloadId, pageCount: list.length });
+    return { pinned: 0, missing: 0, sizeBytes: 0 };
+  }
+
   let done = 0;
-  for (const page of list) {
-    const src = pageSrc(page);
-    if (!src) continue;
-    await resolveSourceImageUrl(sourceId, src);
-    const normalized = normalizeRemoteImageUrl(src) || src;
-    pinnedUrls.push(normalized);
-    done += 1;
-    onProgress?.(Math.min(95, 5 + Math.round((done / list.length) * 90)));
-  }
-  if (downloadId && pinnedUrls.length) {
-    await pinCachedImages(sourceId, pinnedUrls, downloadId);
+  let failed = 0;
+  const report = createThrottledProgressReporter(onProgress);
+  const { pageConcurrency: baseConcurrency } = getDownloadConcurrencyLimits();
+  const pageConcurrency = resolvePageConcurrency(tasks.length, baseConcurrency);
+  downloadLog("pages.cache.start", {
+    sourceId,
+    downloadId,
+    pageCount: tasks.length,
+    pageConcurrency,
+    baseConcurrency,
+  });
+
+  suspendImageCacheEviction();
+  try {
+    await mapPool(tasks, pageConcurrency, async ({ src }, index) => {
+      assertDownloadActive(downloadId);
+      try {
+        await cacheOnePage(sourceId, src, downloadId);
+        done += 1;
+      } catch (error) {
+        failed += 1;
+        downloadError("pages.cache.page_failed", error, {
+          sourceId,
+          downloadId,
+          index,
+          src: String(src).slice(0, 180),
+        });
+        throw error;
+      }
+      await report(Math.min(95, 5 + Math.round((done / tasks.length) * 90)));
+    });
+
+    await report(95, { force: true });
+
+    const pinnedUrls = tasks.map(({ src }) => normalizeRemoteImageUrl(src) || src);
+    if (downloadId && pinnedUrls.length) {
+      const refetchMissing = async (remoteUrl) => {
+        await cacheSourceImageForDownload(sourceId, remoteUrl);
+      };
+      const pinned = await ensurePinnedImagesForDownload(
+        sourceId,
+        pinnedUrls,
+        downloadId,
+        refetchMissing,
+      );
+      if (pinned.missing > 0) {
+        throw new Error(`incomplete_download:${pinned.missing}`);
+      }
+      downloadLog("pages.cache.done", {
+        sourceId,
+        downloadId,
+        pageCount: tasks.length,
+        pinned: pinned?.pinned ?? pinnedUrls.length,
+        missing: pinned?.missing ?? 0,
+        sizeBytes: pinned?.sizeBytes ?? 0,
+        failed,
+      });
+      return pinned;
+    }
+    return { pinned: 0, missing: 0, sizeBytes: 0 };
+  } finally {
+    resumeImageCacheEviction();
   }
 }
 
-async function readDownloadsStore() {
-  return normalizeDownloads(await kvGet(DOWNLOADS_STORAGE_KEY, EMPTY_DOWNLOADS));
-}
-
-async function writeDownloadsStore(store) {
-  await kvSet(DOWNLOADS_STORAGE_KEY, normalizeDownloads(store));
-}
-
-export async function downloadMangaChapter(item, chapter, { onStoreUpdate } = {}) {
-  if (!isDownloadableMangaChapter(item.sourceId, chapter)) {
-    throw new Error("chapter_locked");
-  }
+async function downloadMangaChapterOnce(item, chapter, { onStoreUpdate } = {}) {
   const manga = { ...item, url: item.url || item.seriesUrl };
   const opts = buildChapterFetchOptions(item.sourceId, chapter, manga);
   const downloadId = buildDownloadId(item.sourceId, manga.url);
   const cacheKey = await buildOfflineChapterKey(item.sourceId, chapter.url, opts);
 
-  let store = await readDownloadsStore();
-  store = upsertDownloadChapter(store, buildItemMeta(item), chapter, {
-    status: "downloading",
-    progress: 5,
-    sizeBytes: 0,
-  });
-  await writeDownloadsStore(store);
-  onStoreUpdate?.(store);
-
+  beginDownloadCancellationScope(downloadId);
   try {
     const result = await fetchSourceChapter(item.sourceId, chapter.url, opts);
-    if (!isOfflineMangaChapter(result)) {
-      throw new Error("not_manga");
-    }
+  downloadLog("chapter.fetched", {
+    sourceId: item.sourceId,
+    downloadId,
+    kind: result?.kind,
+    pageCount: Array.isArray(result?.pages) ? result.pages.length : 0,
+  });
+  if (!isOfflineMangaChapter(result)) {
+    throw new Error("not_manga");
+  }
 
-    const payload = { ...result, kind: "manga", url: chapter.url };
+  const payload = { ...result, kind: "manga", url: chapter.url };
 
-    await cacheMangaPages(item.sourceId, payload.pages, downloadId, async (progress) => {
-      store = await readDownloadsStore();
-      store = upsertDownloadChapter(store, buildItemMeta(item), chapter, {
-        status: "downloading",
-        progress,
-      });
-      await writeDownloadsStore(store);
-      onStoreUpdate?.(store);
-    });
+  const cached = await cacheMangaPages(item.sourceId, payload.pages, downloadId, async (progress) => {
+    await markDownloadChapterProgress(
+      item, MEDIA_TYPE, chapter, { status: "downloading", progress }, onStoreUpdate,
+    );
+  });
 
-    const sizeBytes = estimateChapterBytes(payload);
-    await saveOfflineChapter(cacheKey, downloadId, payload);
+  const sizeBytes = Math.max(Number(cached?.sizeBytes) || 0, estimateChapterBytes(payload));
+  await saveOfflineChapter(cacheKey, downloadId, payload);
+  downloadLog("chapter.saved", {
+    sourceId: item.sourceId,
+    downloadId,
+    chapter: chapter.number || chapter.name,
+    sizeBytes,
+    pageCount: payload.pages.length,
+  });
 
-    store = await readDownloadsStore();
-    store = upsertDownloadChapter(store, buildItemMeta(item), chapter, {
-      status: "complete",
-      progress: 100,
-      sizeBytes,
-      downloadedAt: Date.now(),
-    });
-    await writeDownloadsStore(store);
-    onStoreUpdate?.(store);
-    return store;
-  } catch (error) {
-    store = await readDownloadsStore();
-    store = upsertDownloadChapter(store, buildItemMeta(item), chapter, {
-      status: "failed",
-      progress: 0,
-      sizeBytes: 0,
-    });
-    await writeDownloadsStore(store);
-    onStoreUpdate?.(store);
-    throw error;
+  return await markDownloadChapterProgress(item, MEDIA_TYPE, chapter, {
+    status: "complete",
+    progress: 100,
+    sizeBytes,
+    downloadedAt: Date.now(),
+  }, onStoreUpdate);
+  } finally {
+    endDownloadCancellationScope(downloadId);
   }
 }
 
-export async function downloadAllMangaChapters(item, chapters, { onProgress, onStoreUpdate } = {}) {
+export async function downloadMangaChapter(item, chapter, { onStoreUpdate } = {}) {
+  if (!isDownloadableMangaChapter(item.sourceId, chapter)) {
+    downloadWarn("chapter.locked", {
+      sourceId: item?.sourceId,
+      title: item?.title,
+      chapter: chapter?.number || chapter?.name,
+      url: chapter?.url,
+    });
+    throw new Error("chapter_locked");
+  }
   const manga = { ...item, url: item.url || item.seriesUrl };
   const downloadId = buildDownloadId(item.sourceId, manga.url);
-  const batchId = `${downloadId}:${Date.now()}`;
-  const controller = { cancelled: false };
-  activeBatches.set(batchId, controller);
+  downloadLog("chapter.start", {
+    sourceId: item.sourceId,
+    title: item.title,
+    downloadId,
+    chapter: chapter.number || chapter.name,
+    chapterUrl: chapter.url,
+  });
 
-  const queue = chapters.filter((chapter) => isDownloadableMangaChapter(item.sourceId, chapter));
-  let completed = 0;
-  let failed = 0;
-
-  try {
-    for (const chapter of queue) {
-      if (controller.cancelled) break;
-      try {
-        await downloadMangaChapter(item, chapter, { onStoreUpdate });
-        completed += 1;
-      } catch {
-        failed += 1;
+  let lastError = null;
+  for (let attempt = 1; attempt <= MAX_CHAPTER_ATTEMPTS; attempt += 1) {
+    await markDownloadChapterProgress(
+      item, MEDIA_TYPE, chapter, { status: "downloading", progress: 5, sizeBytes: 0 }, onStoreUpdate,
+    );
+    try {
+      return await downloadMangaChapterOnce(item, chapter, { onStoreUpdate });
+    } catch (error) {
+      lastError = error;
+      if (isDownloadInterrupted(error)) {
+        await markDownloadChapterProgress(
+          item, MEDIA_TYPE, chapter, { status: "queued", progress: 0, sizeBytes: 0 }, onStoreUpdate,
+        );
+        throw error;
       }
-      onProgress?.({ completed, failed, total: queue.length, chapter });
+      if (attempt < MAX_CHAPTER_ATTEMPTS) {
+        downloadWarn("chapter.retry", {
+          sourceId: item.sourceId,
+          downloadId,
+          chapter: chapter.number || chapter.name,
+          attempt,
+          message: error?.message,
+        });
+        await sleep(450 * attempt);
+        continue;
+      }
+      downloadError("chapter.failed", error, {
+        sourceId: item.sourceId,
+        downloadId,
+        title: item.title,
+        chapter: chapter.number || chapter.name,
+        chapterUrl: chapter.url,
+        attempts: MAX_CHAPTER_ATTEMPTS,
+      });
+      await markDownloadChapterProgress(item, MEDIA_TYPE, chapter, {
+        status: "failed",
+        progress: 0,
+        sizeBytes: 0,
+      }, onStoreUpdate);
+      throw error;
     }
-    return { completed, failed, total: queue.length, cancelled: controller.cancelled };
-  } finally {
-    activeBatches.delete(batchId);
   }
+  throw lastError || new Error("chapter_failed");
+}
+
+export async function downloadAllMangaChapters(item, chapters, options = {}) {
+  const manga = { ...item, url: item.url || item.seriesUrl };
+  const downloadId = buildDownloadId(item.sourceId, manga.url);
+  return runSequentialChapterDownloads({
+    downloadId,
+    item,
+    chapters,
+    isDownloadable: isDownloadableMangaChapter,
+    downloadChapter: downloadMangaChapter,
+    mediaType: MEDIA_TYPE,
+    retryFailedPass: true,
+    ...options,
+  });
 }
 
 export function cancelMangaDownloadBatch(downloadId) {
-  for (const [key, controller] of activeBatches.entries()) {
-    if (key.startsWith(`${downloadId}:`)) controller.cancelled = true;
-  }
+  cancelDownloadBatch(downloadId);
 }
 
 export async function removeMangaDownload(item) {

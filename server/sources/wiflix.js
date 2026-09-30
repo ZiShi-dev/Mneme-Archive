@@ -33,16 +33,7 @@ import {
   fetchRelatedWiflixItems,
   fetchWiflixCatalogPage,
   fetchWiflixFilters,
-  isRelatedWiflixTitle,
-  parseWiflixCatalog,
-  parseWiflixFilters,
-  pickRelatedWiflixItems,
-  rankWiflixSearch,
-  relatedWiflixSearchQuery,
   searchWiflix,
-  WIFLIX_CATALOG_PAGE_SIZE,
-  wiflixSearchScore,
-  wiflixSearchVariants,
 } from "./wiflixCatalog.js";
 import {
   parseWiflixDetails,
@@ -264,7 +255,7 @@ async function enrichWiflixPlayback(html, details) {
   const sources = await enrichSourcesWithStreams(playback.sources, details.url || playback.url);
   const normalizedSources = sources.map((source) => {
     if (/uqload\./i.test(source.url || "") || source.embedFallback) {
-      const { streamUrl, streamReferer, streamType, embedFallback, ...rest } = source;
+      const { streamUrl: _streamUrl, streamReferer: _streamReferer, streamType: _streamType, embedFallback: _embedFallback, ...rest } = source;
       return rest;
     }
     return source;

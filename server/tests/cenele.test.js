@@ -4,7 +4,6 @@ import {
   assertChapterUrl,
   CENELE_CATALOG_PAGE_SIZE,
   fetchCeneleCatalogPage,
-  isCeneleChapterLocked,
   parseCeneleCatalog,
   parseCeneleChapter,
   parseCeneleChapterRows,

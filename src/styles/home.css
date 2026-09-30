@@ -453,21 +453,111 @@
   cursor: pointer;
 }
 
-.home-latest-panel__empty.la-empty {
-  margin: 0 12px 14px;
-  padding: 20px 16px;
+.home-latest-panel__refresh[hidden] {
+  display: none;
+}
+
+.home-latest-panel--idle .home-latest-panel__head {
+  padding-bottom: 12px;
+}
+
+.home-latest-panel__idle {
+  display: grid;
+  gap: 14px;
+  padding: 2px 14px 14px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+.home-latest-panel__idle p {
+  margin: 0;
+  padding-top: 12px;
+  text-align: center;
+  color: var(--muted);
+  font: 500 13px/1.6 var(--font-sans, "Alexandria");
+}
+
+.home-latest-panel__idle-action {
+  width: 100%;
+  min-height: 42px;
+  border: 0;
   border-radius: 12px;
-  gap: 10px;
-  background: color-mix(in srgb, var(--outside) 22%, var(--white));
+  background: var(--brand);
+  color: var(--cta-text, #111111);
+  font: 700 13px/1 var(--font-sans, "Alexandria");
+  cursor: pointer;
+}
+
+.home-latest-panel__idle-action:hover {
+  filter: brightness(1.06);
+}
+
+.app-shell--nuit .home-latest-panel__idle-action,
+[data-theme="nuit"] .home-latest-panel__idle-action {
+  background: var(--nuit-gray-50);
+  color: #111111;
+}
+
+.home-latest-panel__empty.la-empty {
+  margin: 0 16px 16px;
+  padding: 6px 4px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  gap: 8px;
+}
+
+.home-latest-panel__empty.la-empty > svg {
+  width: 22px;
+  height: 22px;
+  padding: 11px;
+  box-sizing: content-box;
+  border-radius: 16px;
+  color: var(--home-latest-accent, var(--brand));
+  background: color-mix(in srgb, var(--home-latest-accent, var(--brand)) 16%, transparent);
 }
 
 .home-latest-panel__empty.la-empty h2 {
-  font: 700 14px/1.45 var(--font-display);
+  font: 700 16px/1.35 var(--font-display);
 }
 
 .home-latest-panel__empty.la-empty p {
-  font: 500 12px/1.6 var(--font-sans);
-  max-width: 34ch;
+  font: 500 13px/1.55 var(--font-sans);
+  max-width: 32ch;
+  color: var(--muted);
+}
+
+.home-latest-panel__empty.la-empty .button {
+  margin-top: 8px;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--home-latest-accent, var(--brand));
+  color: var(--cta-text, #111111);
+  box-shadow: none;
+  font: 700 13px/1 var(--font-sans, "Alexandria");
+}
+
+.app-shell--nuit .home-latest-panel__empty.la-empty .button,
+[data-theme="nuit"] .home-latest-panel__empty.la-empty .button {
+  background: var(--nuit-gray-50);
+  color: #111111;
+}
+
+.home-latest-panel__empty.la-empty .button:hover {
+  filter: brightness(1.08);
+}
+
+.app-shell--nuit .home-latest-panel__empty.la-empty,
+[data-theme="nuit"] .home-latest-panel__empty.la-empty {
+  background: transparent;
+  border: 0;
+}
+
+.app-shell--nuit .home-latest-panel__empty.la-empty > svg,
+[data-theme="nuit"] .home-latest-panel__empty.la-empty > svg {
+  color: var(--home-latest-accent, var(--nuit-icon-active));
+  background: color-mix(in srgb, var(--home-latest-accent, var(--brand)) 18%, #141414);
 }
 
 .app-shell--dark .home-latest-panel {
@@ -620,9 +710,88 @@
 }
 
 .home-hero-panel__track {
-  padding: 10px 12px 12px;
+  padding: 4px 14px 12px;
   border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
-  background: color-mix(in srgb, var(--outside) 38%, var(--white));
+  background: transparent;
+}
+
+.home-hero-panel__track .fold-filter__shell,
+.home-hero-panel__track .fold-filter.is-open .fold-filter__shell {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.home-hero-panel__track .fold-filter__rail {
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+}
+
+.home-hero-panel__track .fold-filter__divider {
+  display: none;
+}
+
+.home-hero-panel__track .fold-filter__summary {
+  flex: 0 1 auto;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 4px 0 8px;
+}
+
+.home-hero-panel__track .fold-filter__drawer {
+  border-top: 0;
+  padding: 2px 0 0;
+}
+
+.home-hero-panel__track .fold-filter__drawer .home-hero-panel__filters .la-chip-bar__chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.home-hero-panel__track .fold-filter__drawer .home-hero-panel__filters .la-chip {
+  width: 100%;
+  min-height: 40px;
+  justify-content: center;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--outside) 62%, transparent);
+  box-shadow: none;
+  font: 600 12px/1.2 var(--font-sans, "Alexandria");
+}
+
+.home-hero-panel__track .fold-filter__drawer .home-hero-panel__filters .la-chip.active {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--brand) 48%, var(--line));
+  background: color-mix(in srgb, var(--brand) 16%, var(--white));
+}
+
+.app-shell--nuit .screen--home .home-hero-panel__track,
+[data-theme="nuit"] .screen--home .home-hero-panel__track {
+  background: transparent;
+  border-top-color: color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+.app-shell--nuit .home-hero-panel__track .fold-filter__drawer .home-hero-panel__filters .la-chip,
+[data-theme="nuit"] .home-hero-panel__track .fold-filter__drawer .home-hero-panel__filters .la-chip {
+  border-color: var(--nuit-chip-track-border);
+  background: var(--nuit-chip-surface);
+  color: var(--nuit-icon-muted);
+}
+
+.app-shell--nuit .home-hero-panel__track .fold-filter__drawer .home-hero-panel__filters .la-chip.active,
+[data-theme="nuit"] .home-hero-panel__track .fold-filter__drawer .home-hero-panel__filters .la-chip.active {
+  border-color: var(--nuit-chip-active-border);
+  background: var(--nuit-chip-active-bg);
+  color: var(--nuit-icon-active);
 }
 
 .home-hero-panel--filters-only {

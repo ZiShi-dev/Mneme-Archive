@@ -10,7 +10,6 @@ import { SakuraDay } from "./SakuraDay";
 import { SakuraPetals } from "./SakuraPetals";
 import { YozakuraNight } from "./YozakuraNight";
 import {
-  THEME_GALAXIE,
   THEME_INK,
   THEME_PAPER,
   THEME_SAKURA,

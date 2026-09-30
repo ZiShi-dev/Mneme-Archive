@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import {
   buildSearchVariants,
   pickTypoFallbackQueries,
-  pickVariantQueries,
   rankSearchResults,
   scoreSearchItem,
 } from "../lib/searchScoring.js";

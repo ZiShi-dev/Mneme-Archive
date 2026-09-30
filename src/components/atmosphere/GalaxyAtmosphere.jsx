@@ -164,7 +164,7 @@ function drawNebulae(ctx, width, height, time, animated) {
   }
 }
 
-function drawMilkyWay(ctx, width, height, time) {
+function drawMilkyWay(ctx, width, height, _time) {
   ctx.save();
   ctx.translate(width * 0.48, height * 0.5);
   ctx.rotate(-0.58);
@@ -246,7 +246,7 @@ function drawBreathingNebula(ctx, width, height, time) {
   ctx.restore();
 }
 
-function drawDistantGalaxy(ctx, width, height, time) {
+function drawDistantGalaxy(ctx, width, height, _time) {
   const x = width * 0.16;
   const y = height * 0.16;
   ctx.save();

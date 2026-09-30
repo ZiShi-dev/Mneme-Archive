@@ -72,6 +72,7 @@ html.video-cinema-active .live-reader {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  overflow-anchor: auto;
   padding-top: var(--reader-header-offset);
   box-sizing: border-box;
   transition: padding-top 0.22s ease;
@@ -373,7 +374,6 @@ html.native-app[data-nav-mode="buttons"] .live-reader:not(.live-reader--video) .
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  overflow-anchor: none;
 }
 
 .live-reader-pages__page {

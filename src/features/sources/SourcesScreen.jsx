@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
-import { RefreshCw, Search, Wifi, X } from "lucide-react";
+import { BookOpen, Plus, RefreshCw, Search, Wifi, X } from "lucide-react";
 import { useToast } from "../../components/ui/ToastProvider";
 import { defaultContentKinds, enrichKindWithFilterPath, getSourceProfile, initialSourcePreferences, initialSources, isKnownSourceId } from "../../config/sources";
 import { useI18n } from "../../i18n/I18nProvider";
 import { usePersistedState } from "../../hooks/usePersistedState";
-import { kvSet } from "../../lib/storage/initStorage";
 import { contentTypes } from "./contentTypes";
 import { Header } from "../../components/layout/Header";
 import { applyRecentChapterFields, recentChaptersFromList } from "../../../server/lib/catalogChapters.js";
@@ -43,10 +42,14 @@ import { resolveUnifiedSearchDebounceMs } from "../../lib/unifiedSearch";
 
 import { CatalogCarouselNav } from "./CatalogCarouselNav";
 import { CatalogLoadingToast } from "./CatalogLoadingToast";
+import { LocalNovelComposer } from "../localNovels/LocalNovelComposer";
+import "../localNovels/localNovelCatalogSync.js";
+import { LOCAL_NOVEL_SOURCE_ID } from "../../lib/localNovels/constants.js";
+import { createLocalNovel } from "../../lib/localNovels/localNovelStore.js";
+import { getLocalCatalogItem } from "../../lib/localNovels/localNovelSource.js";
 import {
   CATALOG_SNAPSHOT_MAX_AGE_MS,
   CATALOG_STATE_KEY,
-  catalogFiltersCache,
   catalogLiveViewCache,
   EMPTY_CATALOG_STATE,
   invalidateCatalogSnapshots,
@@ -68,7 +71,7 @@ export function SourcesScreen({ sources, activeSourceId, onSetActiveSource, sour
   const sourceRemoved = !isKnownSourceId(activeSourceId);
   const preference = { ...initialSourcePreferences[activeSource.id], ...sourcePreferences[activeSource.id] };
   const effectiveMode = preference.mode;
-  const selectedItems = preference.selectedItems || [];
+  const selectedItems = useMemo(() => preference.selectedItems || [], [preference.selectedItems]);
   const boot = resolveCatalogBoot(activeSource.id, activeSource.enabled !== false, effectiveMode);
   const [items, setItems] = useState(boot.items);
   const [searching, setSearching] = useState(false);
@@ -88,12 +91,17 @@ export function SourcesScreen({ sources, activeSourceId, onSetActiveSource, sour
   const [filters, setFilters] = useState(initialFilters);
   const [filtersSourceId, setFiltersSourceId] = useState(activeSource.id);
   const [filtersLoading, setFiltersLoading] = useState(
-    !hasInitialFilters && effectiveMode === "full" && activeSource.enabled !== false,
+    activeSource.id !== LOCAL_NOVEL_SOURCE_ID
+    && !hasInitialFilters
+    && effectiveMode === "full"
+    && activeSource.enabled !== false,
   );
   const [catalogSourceId, setCatalogSourceId] = useState(() => (boot.items.length ? activeSource.id : ""));
   const [selectedFilter, setSelectedFilter] = useState(boot.filter);
   const [selectedKind, setSelectedKind] = useState(boot.kind);
   const [selectedAudioFilter, setSelectedAudioFilter] = useState(boot.audioFilter || "all");
+  const [localComposerOpen, setLocalComposerOpen] = useState(false);
+  const isLocalNovelSource = activeSource.id === LOCAL_NOVEL_SOURCE_ID;
   const [, setCatalogState] = usePersistedState(CATALOG_STATE_KEY, EMPTY_CATALOG_STATE);
   const swipeStart = useRef({ x: 0, y: 0 });
   const queryTimer = useRef(null);
@@ -494,17 +502,24 @@ export function SourcesScreen({ sources, activeSourceId, onSetActiveSource, sour
       setStatus("ready");
       setCatalogSourceId(activeSource.id);
       const stale = Date.now() - (cached.at || 0) > CATALOG_SNAPSHOT_MAX_AGE_MS;
-      if (stale) void refreshCatalog({ filter: savedFilter, kind: savedKind, catalogQuery: savedQuery, page: savedPage, silent: true });
+      if (stale) void refreshCatalogRef.current({ filter: savedFilter, kind: savedKind, catalogQuery: savedQuery, page: savedPage, silent: true });
       return;
     }
 
     setItems([]);
     setCatalogSourceId("");
-    void refreshCatalog({ filter: savedFilter, kind: savedKind, catalogQuery: savedQuery, page: savedPage });
+    void refreshCatalogRef.current({ filter: savedFilter, kind: savedKind, catalogQuery: savedQuery, page: savedPage });
   }, [activeSource.id, activeSource.enabled, effectiveMode]);
 
   useEffect(() => {
     if (effectiveMode !== "full" || activeSource.enabled === false) {
+      return undefined;
+    }
+
+    if (activeSource.id === LOCAL_NOVEL_SOURCE_ID) {
+      setFilters({ categories: [], tags: [], kinds: [] });
+      setFiltersSourceId(activeSource.id);
+      setFiltersLoading(false);
       return undefined;
     }
 
@@ -603,6 +618,14 @@ export function SourcesScreen({ sources, activeSourceId, onSetActiveSource, sour
     ),
     [filters.categories, filtersSourceId, activeSource.id, selectedKind],
   );
+
+  async function handleCreateLocalNovel(payload) {
+    const novel = await createLocalNovel(payload);
+    const item = await getLocalCatalogItem(novel.id);
+    setLocalComposerOpen(false);
+    pushToast({ type: "success", message: t("sources.local.savedNovel") });
+    if (item) openLiveManga(item);
+  }
 
   function handleOpenLiveManga(item) {
     rememberCatalogView(activeSource.id, selectedFilter, selectedKind, query, page, hasMore, items);
@@ -733,7 +756,9 @@ export function SourcesScreen({ sources, activeSourceId, onSetActiveSource, sour
   const reloadLabel = isSearchQueryActive(query)
     ? t("sources.searching", { name: profile.name })
     : t("sources.fetching", { name: profile.name });
-  const connectingHint = (usesWebViewSource(activeSource.id) || usesFlareDirectSource(activeSource.id))
+  const connectingHint = isLocalNovelSource
+    ? ""
+    : (usesWebViewSource(activeSource.id) || usesFlareDirectSource(activeSource.id))
     ? t("sources.connectingCloudflare")
     : t("sources.connecting");
   const coverBudget = getReaderImageBudget();
@@ -769,6 +794,12 @@ export function SourcesScreen({ sources, activeSourceId, onSetActiveSource, sour
             onSelectKind={applyKindFilter}
             onSelect={applyTaxonomyFilter}
           />
+        )}
+        {isLocalNovelSource && activeSource.enabled !== false && !sourceRemoved && (
+          <button type="button" className="button button--primary local-novel-create" onClick={() => setLocalComposerOpen(true)}>
+            <Plus size={16} aria-hidden="true" />
+            {t("sources.local.createNovel")}
+          </button>
         )}
         {sourceRemoved ? (
           <div className="live-error">
@@ -825,7 +856,15 @@ export function SourcesScreen({ sources, activeSourceId, onSetActiveSource, sour
               />
             ))}</div>
           </div>
-          {!visible.length && !catalogPaging && <div className="empty-state"><Search size={31} /><h2>{effectiveMode === "selected" ? t("sources.noTitlesYet") : t("sources.noResults")}</h2><p>{effectiveMode === "selected" ? t("sources.pickMangaNovels") : t("sources.tryOtherName")}</p>{effectiveMode === "selected" && <button className="button button--primary" onClick={() => navigate("source-management")}>{t("sources.managePicks")}</button>}</div>}
+          {!visible.length && !catalogPaging && (isLocalNovelSource && !isSearchQueryActive(query) ? (
+            <div className="empty-state">
+              <BookOpen size={31} />
+              <h2>{t("sources.local.emptyTitle")}</h2>
+              <p>{t("sources.local.emptyHint")}</p>
+            </div>
+          ) : (
+            <div className="empty-state"><Search size={31} /><h2>{effectiveMode === "selected" ? t("sources.noTitlesYet") : t("sources.noResults")}</h2><p>{effectiveMode === "selected" ? t("sources.pickMangaNovels") : t("sources.tryOtherName")}</p>{effectiveMode === "selected" && <button className="button button--primary" onClick={() => navigate("source-management")}>{t("sources.managePicks")}</button>}</div>
+          ))}
             </>
           )}
           {effectiveMode === "full" && (visible.length > 0 || loadingMore) && (
@@ -841,6 +880,12 @@ export function SourcesScreen({ sources, activeSourceId, onSetActiveSource, sour
           )}
         </>}
       </main>
+      {localComposerOpen ? (
+        <LocalNovelComposer
+          onClose={() => setLocalComposerOpen(false)}
+          onSubmit={handleCreateLocalNovel}
+        />
+      ) : null}
     </div>
   );
 }

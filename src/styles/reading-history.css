@@ -136,6 +136,64 @@
   font: 600 10px/1 var(--font-sans, "Alexandria");
 }
 
+.fold-filter__drawer .history-controls__types .la-chip-bar__chips,
+.desktop-app .screen--history .fold-filter__drawer .history-controls__types .la-chip-bar__chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.fold-filter__drawer .history-controls__types .la-chip,
+.desktop-app .screen--history .fold-filter__drawer .history-controls__types .la-chip {
+  width: 100%;
+  min-height: 40px;
+  justify-content: center;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--outside) 62%, transparent);
+  box-shadow: none;
+  font: 600 12px/1.2 var(--font-sans, "Alexandria");
+}
+
+.fold-filter__drawer .history-controls__types .la-chip.active,
+.desktop-app .screen--history .fold-filter__drawer .history-controls__types .la-chip.active {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--brand) 48%, var(--line));
+  background: color-mix(in srgb, var(--brand) 16%, var(--white));
+}
+
+.fold-filter__drawer .history-controls__types .la-chip:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.fold-filter__drawer .history-controls__types .la-chip small,
+.desktop-app .screen--history .fold-filter__drawer .history-controls__types .la-chip small {
+  min-width: 16px;
+  height: 16px;
+  font: 600 10px/1 "Fragment Mono", "Alexandria";
+}
+
+.app-shell--nuit .fold-filter__drawer .history-controls__types .la-chip,
+[data-theme="nuit"] .fold-filter__drawer .history-controls__types .la-chip {
+  border-color: var(--nuit-chip-track-border);
+  background: var(--nuit-chip-surface);
+  color: var(--nuit-icon-muted);
+}
+
+.app-shell--nuit .fold-filter__drawer .history-controls__types .la-chip.active,
+[data-theme="nuit"] .fold-filter__drawer .history-controls__types .la-chip.active {
+  border-color: var(--nuit-chip-active-border);
+  background: var(--nuit-chip-active-bg);
+  color: var(--nuit-icon-active);
+}
+
 .history-controls {
   display: grid;
   gap: 12px;
@@ -147,6 +205,11 @@
   border-radius: var(--radius-card);
   background: var(--white);
   overflow: hidden;
+}
+
+.history-controls .fold-filter {
+  max-width: none;
+  margin: 0;
 }
 
 .history-controls__search {

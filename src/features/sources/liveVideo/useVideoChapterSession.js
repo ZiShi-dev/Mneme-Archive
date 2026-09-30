@@ -54,7 +54,7 @@ export function useVideoChapterSession({
   const currentSource = useMemo(() => {
     const source = orderedSources[activeSourceIndex] ?? orderedSources[0] ?? null;
     if (!source || !embedFallbackIndexes.has(activeSourceIndex)) return source;
-    const { streamUrl, streamReferer, streamType, ...rest } = source;
+    const { streamUrl: _streamUrl, streamReferer: _streamReferer, streamType: _streamType, ...rest } = source;
     return rest;
   }, [activeSourceIndex, embedFallbackIndexes, orderedSources]);
 
@@ -169,7 +169,7 @@ export function useVideoChapterSession({
       if (active && details.chapters?.length) setChapters(details.chapters);
     }).catch(() => {});
     return () => { active = false; };
-  }, [manga.url, sourceId]);
+  }, [manga, sourceId]);
 
   useEffect(() => {
     let active = true;

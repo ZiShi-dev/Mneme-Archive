@@ -3,6 +3,7 @@ import { Globe2, Languages, Power, Search } from "lucide-react";
 import { useToast } from "../../components/ui/ToastProvider";
 import { AccessibleSearchField } from "../../components/ui/AccessibleSearchField";
 import { ChipFilterBar, ChipFilterButton } from "../../components/ui/ChipFilterBar";
+import { FoldFilter } from "../../components/ui/FoldFilter";
 import { SheetCloseButton } from "../../components/ui/SheetCloseButton";
 import { SheetPortal } from "../../components/ui/SheetPortal";
 import { getSourceProfile, initialSourcePreferences } from "../../config/sources";
@@ -143,6 +144,23 @@ export function EnableSourcesSheet({
 
         <p className="management-source-picker__hint">{t("sources.enableHint")}</p>
 
+        <AccessibleSearchField
+          className="global-search management-source-picker__search"
+          value={query}
+          onChange={setQuery}
+          placeholder={t("sources.searchPlaceholder")}
+          ariaLabel={t("sources.searchAria")}
+          autoFocus
+        />
+
+        <FoldFilter
+          summary={[
+            scope === "enabled" ? t("sources.enabled") : scope === "disabled" ? t("sources.disabled") : "",
+            type !== "all" ? (contentTypes[type]?.label || "") : "",
+            language !== "all" ? languageFilterLabel(language) : "",
+          ].filter(Boolean).join(" · ") || t("common.all")}
+          ariaLabel={t("sources.typeFilterAria")}
+        >
         <ChipFilterBar variant="segmented" role="tablist" ariaLabel={t("sources.viewAria")} className="management-source-picker__tabs">
           {[
             { id: "all", label: t("common.all"), count: scopeCounts.all },
@@ -162,15 +180,6 @@ export function EnableSourcesSheet({
             </ChipFilterButton>
           ))}
         </ChipFilterBar>
-
-        <AccessibleSearchField
-          className="global-search management-source-picker__search"
-          value={query}
-          onChange={setQuery}
-          placeholder={t("sources.searchPlaceholder")}
-          ariaLabel={t("sources.searchAria")}
-          autoFocus
-        />
 
         <ChipFilterBar
           label={t("sources.typeFilter")}
@@ -219,6 +228,7 @@ export function EnableSourcesSheet({
             ))}
           </ChipFilterBar>
         )}
+        </FoldFilter>
 
         <div className="management-source-picker__list" role="list">
           {visibleSources.map((entry) => {

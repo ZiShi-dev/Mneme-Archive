@@ -4,6 +4,7 @@ import {
   DOWNLOADS_STORAGE_KEY,
   EMPTY_DOWNLOADS,
   buildDownloadId,
+  clearDownloads,
   listDownloads,
   normalizeDownloads,
   removeDownloadItem,
@@ -14,6 +15,7 @@ import {
   removeOfflineDownload,
 } from "./chapterDownloadService.js";
 import { isActiveBackgroundJobStatus } from "./backgroundDownloadJobModel.js";
+import { resolveDownloadItemRef } from "./downloadChapterView.js";
 import {
   cancelBackgroundDownload,
   enqueueBackgroundDownload,
@@ -23,11 +25,14 @@ import {
   subscribeBackgroundDownload,
   subscribeBackgroundDownloadStore,
 } from "./backgroundDownloadRunner.js";
+import { downloadError, downloadLog } from "./downloadDebug.js";
 
-function resolveItemJobId(item) {
-  return buildDownloadId(item?.sourceId, item?.url);
+export function resolveItemJobId(item) {
+  const ref = resolveDownloadItemRef(item);
+  return buildDownloadId(ref.sourceId, ref.url);
 }
 
+/** Hook partagé manga + roman (nom historique conservé pour compatibilité). */
 export function useNovelDownloads() {
   const [rawDownloads, setRawDownloads] = usePersistedState(DOWNLOADS_STORAGE_KEY, EMPTY_DOWNLOADS);
   const [batchProgress, setBatchProgress] = useState(null);
@@ -53,8 +58,26 @@ export function useNovelDownloads() {
 
   const downloadChapter = useCallback(async (item, chapter) => {
     setBusy(true);
+    downloadLog("ui.chapter.start", {
+      sourceId: item?.sourceId,
+      title: item?.title,
+      mediaType: item?.mediaType,
+      chapter: chapter?.number || chapter?.name,
+    });
     try {
       await downloadChapterOffline(item, chapter, { onStoreUpdate: refreshDownloads });
+      downloadLog("ui.chapter.done", {
+        sourceId: item?.sourceId,
+        title: item?.title,
+        chapter: chapter?.number || chapter?.name,
+      });
+    } catch (error) {
+      downloadError("ui.chapter.failed", error, {
+        sourceId: item?.sourceId,
+        title: item?.title,
+        chapter: chapter?.number || chapter?.name,
+      });
+      throw error;
     } finally {
       setBusy(false);
     }
@@ -84,8 +107,8 @@ export function useNovelDownloads() {
 
   const loadBackgroundProgressForItem = useCallback(async (item) => {
     const progress = await getBackgroundDownloadProgressForItem(item);
+    const jobId = resolveItemJobId(item);
     setBackgroundProgress((current) => {
-      const jobId = resolveItemJobId(item);
       if (progress) return progress;
       return current?.jobId === jobId ? null : current;
     });
@@ -116,12 +139,27 @@ export function useNovelDownloads() {
     const jobId = resolveItemJobId(item);
     const result = await cancelBackgroundDownload(jobId);
     setBackgroundProgress((current) => (current?.jobId === jobId ? null : current));
+    if (item?.sourceId) {
+      const { clearSourceImageUrlCache } = await import("../../features/sources/sourceApi.js");
+      clearSourceImageUrlCache(item.sourceId);
+    }
     return result;
   }, []);
 
   const removeDownload = useCallback(async (downloadItem) => {
+    await cancelBackgroundDownload(resolveItemJobId(downloadItem));
     await removeOfflineDownload(downloadItem);
     setRawDownloads((current) => removeDownloadItem(current, downloadItem.id));
+  }, [setRawDownloads]);
+
+  const clearAllDownloads = useCallback(async (items) => {
+    for (const item of items) {
+      await cancelBackgroundDownload(resolveItemJobId(item));
+      if (item.mediaType === "novel" || item.mediaType === "manga") {
+        await removeOfflineDownload(item);
+      }
+    }
+    setRawDownloads(clearDownloads(normalizeDownloads({ version: 1, items: [] })));
   }, [setRawDownloads]);
 
   return {
@@ -139,6 +177,7 @@ export function useNovelDownloads() {
     resumeBackgroundDownloadForItem,
     cancelBackgroundDownloadForItem,
     removeDownload,
+    clearAllDownloads,
   };
 }
 
@@ -149,3 +188,5 @@ export function isChapterOfflineStatus(rawDownloads, sourceId, seriesUrl, chapte
   if (!item) return false;
   return item.chapters.some((chapter) => chapter.url === chapterUrl && chapter.status === "complete");
 }
+
+export { useNovelDownloads as useDownloads };

@@ -1,7 +1,7 @@
 import http from "node:http";
 import { installPublicFetchTransport } from "./lib/publicFetchNode.js";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { handleSourceRequest } from "./handler.js";
 import { applySecurityHeaders } from "./lib/securityHeaders.js";

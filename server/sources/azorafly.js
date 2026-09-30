@@ -683,7 +683,7 @@ async function fetchAzoraFilters(ctx, fetchAzoraHtml) {
   return data;
 }
 
-async function enrichAzoraCatalogItems(items, fetchAzoraHtml, ctx) {
+async function enrichAzoraCatalogItems(items, fetchAzoraHtml, _ctx) {
   return enrichCatalogItems(items, {
     concurrency: 3,
     needsEnrich: (item) => catalogNeedsRecentEnrich(item, 1),

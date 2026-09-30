@@ -1,18 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { ArrowRight, BookOpen, Check, Wifi } from "lucide-react";
+import { BookOpen, Check, Wifi } from "lucide-react";
 import { useToast } from "../../components/ui/ToastProvider";
 import { getSourceProfile, resolveSourceId } from "../../config/sources";
 import { useChapterCompletion } from "../../hooks/useChapterCompletion";
 import {
   computeReaderScrollProgress,
-  getChapterScrollKey,
   restoreReaderScrollToProgress,
 } from "../../lib/readingProgress";
 import { getChapterProgress, setChapterProgress } from "../../lib/storage/chapterProgress";
 import { usePersistedState } from "../../hooks/usePersistedState";
 import { useReaderPagePreload } from "../../hooks/useReaderPagePreload";
 import { DEFAULT_APP_SETTINGS } from "../../lib/settings/defaults";
-import { fetchSourceChapter, fetchSourceDetails, formatSourceError, peekSourceChapter } from "./sourceApi";
+import { fetchSourceChapter, fetchSourceDetails, formatSourceError } from "./sourceApi";
 import { runAppPullRefresh } from "../../lib/platform/appRefresh";
 import { normalizeChapterList } from "../../../server/lib/chapterOrdering.js";
 import { normalizeRealmChapterList } from "../../lib/media/chapterLock";
@@ -31,7 +30,7 @@ import { EmbedPlayerFrame } from "./EmbedPlayerFrame";
 import { installEmbedPopupGuards } from "../../lib/video/embedHosts";
 import { useI18n } from "../../i18n/I18nProvider";
 import { resolveNovelContentDirection } from "../../lib/text/contentDirection.js";
-import { NovelReaderSkeleton, ReaderPagesSkeleton, VideoStageSkeleton } from "../../components/ui/ContentSkeleton";
+import { NovelReaderSkeleton, ReaderPagesSkeleton } from "../../components/ui/ContentSkeleton";
 import {
   addReaderScrollListener,
   getMaxScrollTop,
@@ -46,6 +45,7 @@ import { usePullToRefresh } from "../../hooks/usePullToRefresh";
 import { isNativeMobileApp } from "../../lib/platform/nativeAppLayout";
 import { prefetchReaderChapter, resolveReaderChapterCache } from "../../lib/reading/readerChapterCache.js";
 import { getOfflineChapterByRefs } from "../../lib/downloads/offlineChapterStore.js";
+import { readDownloadsStore } from "../../lib/downloads/downloadStoreOps.js";
 import { estimateDownloadBatch } from "../../lib/downloads/chapterDownloadService.js";
 import { isChapterOfflineStatus } from "../../lib/downloads/useNovelDownloads.js";
 import { useNovelDownloads } from "../../lib/downloads/useNovelDownloads.js";
@@ -103,7 +103,16 @@ export function LiveReader({
   const pagesContainerRef = useRef(null);
   const pendingSeekRef = useRef(null);
   const restoringRef = useRef(false);
+  const loadedChapterUrlRef = useRef("");
   const progressKey = `living-archive:chapter-progress:${sourceId}:${activeChapter.url}`;
+  const chapterDownloaded = useMemo(() => (
+    supportsOfflineDownload && isChapterOfflineStatus(
+      novelDownloads.rawDownloads,
+      sourceId,
+      manga.url,
+      activeChapter.url,
+    )
+  ), [supportsOfflineDownload, novelDownloads.rawDownloads, sourceId, manga.url, activeChapter.url]);
 
   const restorePendingScroll = useCallback(() => {
     if (pendingSeekRef.current == null) return;
@@ -199,7 +208,14 @@ export function LiveReader({
         activeChapter,
       );
       pushToast({ type: "success", message: t(`downloads.${downloadMediaKey}.chapterSaved`) });
-    } catch {
+    } catch (error) {
+      console.error("[download] reader.confirm.failed", {
+        sourceId,
+        title: manga?.title,
+        chapter: activeChapter?.number || activeChapter?.name,
+        message: error?.message || String(error),
+        stack: error?.stack || "",
+      });
       pushToast({ type: "error", message: t(`downloads.${downloadMediaKey}.failed`) });
     } finally {
       setChapterDownloading(false);
@@ -207,7 +223,7 @@ export function LiveReader({
   }, [activeChapter, downloadMediaKey, manga, novelDownloads, pushToast, sourceId, t]);
 
   useReaderPagePreload({
-    enabled: readerSettings.preload !== false && data?.kind !== "novel",
+    enabled: readerSettings.preload !== false && data?.kind !== "novel" && !chapterDownloaded,
     wifiOnly: readerSettings.wifi !== false,
     preloadCount: readerSettings.preloadPages ?? DEFAULT_APP_SETTINGS.preloadPages,
     sourceId,
@@ -235,67 +251,86 @@ export function LiveReader({
       if (active) setChaptersLoading(false);
     });
     return () => { active = false; };
-  }, [manga.url, sourceId]);
+  }, [manga, sourceId]);
 
   useEffect(() => {
     let active = true;
+    const chapterChanged = loadedChapterUrlRef.current !== activeChapter.url;
+    loadedChapterUrlRef.current = activeChapter.url;
     const { data: cached, opts: chapterOpts } = resolveReaderChapterCache(sourceId, activeChapter, {
       prefetchData: activeChapter.url === chapter.url ? prefetchData : null,
       manga,
     });
     const saved = getChapterProgress(sourceId, activeChapter.url);
     const normalizedSaved = Math.min(100, Math.max(0, Number(saved) || 0));
-    if (cached) {
-      setData(cached);
-      setLoadingChapter(false);
-    } else if (!expectsNovel) {
-      setData(null);
-      setLoadingChapter(true);
-    } else {
-      setLoadingChapter(true);
+
+    if (chapterChanged) {
+      if (cached) {
+        setData(cached);
+        setLoadingChapter(false);
+      } else if (!expectsNovel) {
+        setData(null);
+        setLoadingChapter(true);
+      } else {
+        setLoadingChapter(true);
+      }
+      setError("");
+      setProgress(normalizedSaved);
+      if (normalizedSaved > 0 && normalizedSaved < 100) {
+        pendingSeekRef.current = normalizedSaved;
+      } else {
+        pendingSeekRef.current = null;
+        scrollReaderTo(0);
+      }
+      setAutoScroll(false);
+      setTouchPaused(false);
+      setControlsMode("panel");
+      setHeaderChromeVisible(true);
+      readerChromeHiddenRef.current = false;
     }
-    setError("");
-    setProgress(normalizedSaved);
-    if (normalizedSaved > 0 && normalizedSaved < 100) {
-      pendingSeekRef.current = normalizedSaved;
-    } else {
-      pendingSeekRef.current = null;
-      scrollReaderTo(0);
-    }
-    setAutoScroll(false);
-    setTouchPaused(false);
-    setControlsMode("panel");
-    setHeaderChromeVisible(true);
-    readerChromeHiddenRef.current = false;
 
     void (async () => {
-      let offlineData = null;
+      const downloadsStore = await readDownloadsStore();
+      const offlineSaved = supportsOfflineDownload
+        && isChapterOfflineStatus(downloadsStore, sourceId, manga.url, activeChapter.url);
       if (!cached && supportsOfflineDownload) {
-        offlineData = await getOfflineChapterByRefs(sourceId, activeChapter, manga);
+        const offlineData = await getOfflineChapterByRefs(sourceId, activeChapter, manga);
         if (!active) return;
         if (offlineData) {
-          setData(offlineData);
+          setData((current) => {
+            if (current?.url === activeChapter.url && current?.pages?.length) return current;
+            return offlineData;
+          });
           setLoadingChapter(false);
+          if (offlineSaved) return;
         }
       }
 
       fetchSourceChapter(sourceId, activeChapter.url, chapterOpts)
         .then((result) => {
           if (!active) return;
-          setData(result);
-          if (normalizedSaved > 0 && normalizedSaved < 100) {
+          setData((current) => {
+            if (offlineSaved && current?.url === activeChapter.url && current?.pages?.length) {
+              return current;
+            }
+            return result;
+          });
+          if (chapterChanged && normalizedSaved > 0 && normalizedSaved < 100) {
             pendingSeekRef.current = normalizedSaved;
           }
         })
         .catch(async (reason) => {
           if (!active) return;
-          if (cached || offlineData) return;
+          if (cached) return;
           const offline = supportsOfflineDownload
             ? await getOfflineChapterByRefs(sourceId, activeChapter, manga)
             : null;
           if (!active) return;
           if (offline) {
-            setData(offline);
+            setData((current) => {
+              if (current?.url === activeChapter.url && current?.pages?.length) return current;
+              return offline;
+            });
             return;
           }
           const message = formatSourceError(reason, t("reader.loadChapterFailed"));
@@ -309,7 +344,7 @@ export function LiveReader({
     })();
 
     return () => { active = false; };
-  }, [activeChapter.url, activeChapter.contentApi, chapter.url, expectsNovel, manga, prefetchData, progressKey, sourceId, pushToast, t]);
+  }, [activeChapter, chapter.url, expectsNovel, manga, prefetchData, progressKey, sourceId, pushToast, supportsOfflineDownload, t]);
 
   useEffect(() => {
     const updateProgress = () => {
@@ -332,7 +367,7 @@ export function LiveReader({
       return undefined;
     }
     return undefined;
-  }, [data?.kind, data?.paragraphs?.length, activeChapter.url, restorePendingScroll]);
+  }, [data, activeChapter.url, restorePendingScroll]);
 
   useEffect(() => {
     if (restoringRef.current) return undefined;
@@ -344,7 +379,7 @@ export function LiveReader({
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [activeChapter, manga, onSaveProgress, progress, sourceId]);
+  }, [activeChapter, completedRef, manga, onSaveProgress, progress, sourceId]);
 
   useEffect(() => () => {
     if (restoringRef.current) return;
@@ -577,12 +612,6 @@ export function LiveReader({
     return installEmbedPopupGuards();
   }, [embedPlayback]);
   const isNovel = expectsNovel || data?.kind === "novel";
-  const chapterDownloaded = supportsOfflineDownload && isChapterOfflineStatus(
-    novelDownloads.rawDownloads,
-    sourceId,
-    manga.url,
-    activeChapter.url,
-  );
   const showChapterLoading = !error && !data;
   const showNovelRefresh = isNovel && loadingChapter && Boolean(data) && !error;
   const contentDir = useMemo(() => {
@@ -786,7 +815,7 @@ export function LiveReader({
             <h2>{t("media.endChapter")} {activeChapter.name}</h2>
           </div>
         </article>
-      ) : <div className="live-reader-pages" ref={pagesContainerRef}><ReaderPageList sourceId={sourceId} pages={data.pages} onFirstPageReady={restorePendingScroll} />{!data.pages.length && <div className="reader-live-state"><BookOpen size={30} /><h2>{data.locked ? t("reader.paidChapter") : t("reader.noChapterImages")}</h2>{data.paywallMessage ? <p>{data.paywallMessage}</p> : null}{data.locked ? (isAzoraFlySource(sourceId) ? <UnlockCountdown unlockAt={data.unlockAt || activeChapter.unlockAt} /> : <button type="button" className="primary-button" onClick={() => window.open(activeChapter.url, "_blank", "noopener,noreferrer")}>{t("reader.openOnSource", { source: profile.name })}</button>) : null}</div>}<div className="chapter-end"><Check size={25} /><h2>{t("media.endChapter")} {activeChapter.name}</h2></div></div>}
+      ) : <div className="live-reader-pages" ref={pagesContainerRef}><ReaderPageList sourceId={sourceId} pages={data.pages} chapterKey={activeChapter.url} offlineOnly={chapterDownloaded} onFirstPageReady={restorePendingScroll} />{!data.pages.length && <div className="reader-live-state"><BookOpen size={30} /><h2>{data.locked ? t("reader.paidChapter") : t("reader.noChapterImages")}</h2>{data.paywallMessage ? <p>{data.paywallMessage}</p> : null}{data.locked ? (isAzoraFlySource(sourceId) ? <UnlockCountdown unlockAt={data.unlockAt || activeChapter.unlockAt} /> : <button type="button" className="primary-button" onClick={() => window.open(activeChapter.url, "_blank", "noopener,noreferrer")}>{t("reader.openOnSource", { source: profile.name })}</button>) : null}</div>}<div className="chapter-end"><Check size={25} /><h2>{t("media.endChapter")} {activeChapter.name}</h2></div></div>}
       </div>
       {useImmersiveChrome && data?.kind !== "video" && !settingsOpen && !chapterListOpen ? (
         <ReaderEpisodeToolbar

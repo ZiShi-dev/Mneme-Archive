@@ -1,7 +1,5 @@
-import { readFileSync } from "fs";
 import { createCachedHtmlFetcher } from "../server/lib/httpUtils.js";
 
-const AZORA_URL = "https://azorafly.com";
 const fetchAzoraHtml = createCachedHtmlFetcher({
   ttlMs: 0,
   timeoutMs: 30000,

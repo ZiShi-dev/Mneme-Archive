@@ -389,11 +389,6 @@ function parseCardAnimeLink(block = "") {
   return overlay ? normalizeAnime4upUrl(overlay[1]) : "";
 }
 
-function parseCardEpisodeLink(block = "") {
-  const epLink = block.match(/<div[^>]*class="[^"]*ep_num[^"]*"[^>]*>[\s\S]*?<a[^>]*href="([^"]+)"/i);
-  return epLink ? decodeHtml(epLink[1]) : "";
-}
-
 function parseCardEpisodeLinks(block = "") {
   const episodes = [];
   for (const match of block.matchAll(/<div[^>]*class="[^"]*ep_num[^"]*"[^>]*>[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi)) {
@@ -512,7 +507,7 @@ export function parseAnime4upFilterLinks(html) {
 }
 
 function parseAnimeInfoValue(html, label) {
-  const block = html.match(new RegExp(`<div class="anime-info"><span>${label}:<\\/span>\\s*([\\s\S]*?)<\\/div>`, "i"))?.[1] ?? "";
+  const block = html.match(new RegExp(`<div class="anime-info"><span>${label}:<\\/span>\\s*([\\s\\S]*?)<\\/div>`, "i"))?.[1] ?? "";
   const linked = block.match(/<a[^>]*>([\s\S]*?)<\/a>/i)?.[1];
   return textOnly(linked || block);
 }

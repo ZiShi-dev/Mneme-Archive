@@ -25,8 +25,6 @@ import { MnemeMark } from "./components/brand/MnemeMark";
 import { AppBrandName } from "./components/brand/AppBrandName";
 import {
   isSakuraTheme,
-  hasAtmosphereEffect,
-  THEME_SAKURA,
 } from "./lib/theme/appearance";
 import { isChromebookApp } from "./config/appFlavor";
 import { isDesktopAppLayout } from "./lib/platform/desktopAppLayout";
@@ -43,6 +41,7 @@ import { ThemedBootScreen } from "./components/boot/ThemedBootScreen";
 import { NovelReaderSkeleton, ReaderPagesSkeleton, VideoStageSkeleton } from "./components/ui/ContentSkeleton";
 
 const LiveVideoPlayer = lazy(() => import("./features/sources/LiveVideoPlayer").then((module) => ({ default: module.LiveVideoPlayer })));
+const LiveReader = lazy(() => import("./features/sources/LiveReader").then((module) => ({ default: module.LiveReader })));
 
 function ReaderSuspenseFallback({ manga }) {
   const { t } = useI18n();
@@ -105,7 +104,7 @@ export function App() {
   }, [settings]);
   const {
     screen, selected, reader, selectedLive, liveReader,
-    navigate, openManga, openReader, openLiveManga, openLiveReader, goBack, isOverlayOpen, history,
+    navigate, openLiveManga, openLiveReader, goBack, isOverlayOpen, history,
   } = navigation;
 
   useAndroidSystemNavigation({
@@ -116,22 +115,12 @@ export function App() {
   const {
     favorites, liveFavorites, sources, activeSourceId, sourcePreferences,
     darkMode, appearance, typeface, setReaderProgress,
-    getReadingProgress, saveReadingProgress,
+    saveReadingProgress,
     readingHistory,
     chapterReadLog,
   } = preferences;
   const {
-    handleToggleFavorite,
     handleToggleLiveFavorite,
-    handleToggleSite,
-    handleSetSitesEnabled,
-    handleSetSourceMode,
-    handleToggleSourceSelection,
-    handleSetActiveSourceId,
-    handleSetAppearance,
-    handleSetTypeface,
-    handleRemoveReadingHistoryEntry,
-    handleClearReadingHistory,
   } = actions;
 
   const handleNotificationOpen = useCallback((extra = {}) => {
@@ -216,11 +205,13 @@ export function App() {
         </FeatureSuspense>
       )
       : (
-        <LiveReader
-          key={readerKey}
-          {...commonProps}
-          readerSettings={settings}
-        />
+        <FeatureSuspense fallback={<ReaderSuspenseFallback manga={liveReader.manga} />}>
+          <LiveReader
+            key={readerKey}
+            {...commonProps}
+            readerSettings={settings}
+          />
+        </FeatureSuspense>
       );
   })() : null;
 

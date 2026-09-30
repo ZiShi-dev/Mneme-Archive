@@ -159,13 +159,9 @@ html:not([data-theme="nuit"]) .details-taxonomies .details-section-heading > svg
   color: var(--brand-warm, var(--theme-icon-accent, var(--brand)));
 }
 
-/* ── Nuit : icônes & chrome en gris (violet réservé aux CTA) ── */
+/* ── Nuit : icônes & chrome en gris ── */
 
 html[data-theme="nuit"], .app-shell--nuit :is(
-  .setting-row__icon,
-  .preload-sheet__toggle-icon,
-  .preload-sheet__wifi-icon,
-  .notification-icon,
   .accessible-search__icon,
   .search-hint svg,
   .bookmark-sort svg,
@@ -176,7 +172,6 @@ html[data-theme="nuit"], .app-shell--nuit :is(
   .page-header .icon-button,
   .screen--home .header-actions .icon-button,
   .details-section-heading > svg,
-  .details-latest-chapter > svg,
   .live-manga-card__chapters svg,
   .empty-state--bookmarks > svg,
   .home-latest-panel__icon,
@@ -194,13 +189,42 @@ html[data-theme="nuit"], .app-shell--nuit :is(
   .preload-sheet__toggle-icon,
   .preload-sheet__wifi-icon,
   .notification-icon
+),
+html[data-theme="nuit"], .app-shell--nuit :is(
+  .setting-row__icon svg,
+  .preload-sheet__toggle-icon svg,
+  .preload-sheet__wifi-icon svg,
+  .notification-icon svg
 ) {
+  background: var(--nuit-primary-gradient, linear-gradient(135deg, #c8c8c8, #8f8f8f));
+  border: 0;
+  box-shadow: var(--nuit-primary-shadow, none);
+  color: var(--nuit-black, #000000);
+}
+
+html[data-theme="nuit"], .app-shell--nuit .setting-row__icon {
+  display: grid;
+  place-items: center;
+}
+
+html[data-theme="nuit"], .app-shell--nuit .setting-row__icon svg {
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-theme="nuit"], .app-shell--nuit .accessible-search__icon {
+  color: var(--nuit-icon, #b3b3b3);
   background: #0a0a0a;
   border: 1px solid #242424;
 }
 
-html[data-theme="nuit"], .app-shell--nuit .notification-icon {
+html[data-theme="nuit"], .app-shell--nuit .settings-page .setting-row > svg:last-child {
   color: var(--nuit-icon-muted, #737373);
+}
+
+html[data-theme="nuit"], .app-shell--nuit .notification-icon,
+html[data-theme="nuit"], .app-shell--nuit .notification-icon svg {
+  color: var(--nuit-black, #000000);
 }
 
 html[data-theme="nuit"], .app-shell--nuit .icon-button--glass {
@@ -211,37 +235,36 @@ html[data-theme="nuit"], .app-shell--nuit .icon-button--glass {
 
 html[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.is-active,
 html[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.active,
-html[data-theme="nuit"], .app-shell--nuit .bottom-nav button.active {
-  color: var(--nuit-icon-active, #e8e8e8);
+html[data-theme="nuit"], .app-shell--nuit .bottom-nav button.active,
+html[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.is-active .bottom-nav__label,
+html[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.active .bottom-nav__label,
+html[data-theme="nuit"], .app-shell--nuit .bottom-nav button.active .bottom-nav__label {
+  color: var(--nuit-black, #000000);
 }
 
-html[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.is-active > svg,
-html[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.active > svg,
-html[data-theme="nuit"], .app-shell--nuit .bottom-nav button.active > svg,
 html[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.is-active .bottom-nav__icon-wrap > svg,
 html[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.active .bottom-nav__icon-wrap > svg,
 html[data-theme="nuit"], .app-shell--nuit .bottom-nav button.active .bottom-nav__icon-wrap > svg {
-  color: var(--nuit-icon-active, #e8e8e8);
+  color: var(--nuit-black, #000000);
 }
 
-html[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab:not(.is-active):not(.active) > svg,
-html[data-theme="nuit"], .app-shell--nuit .bottom-nav button:not(.active) > svg,
 html[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab:not(.is-active):not(.active) .bottom-nav__icon-wrap > svg,
 html[data-theme="nuit"], .app-shell--nuit .bottom-nav button:not(.active) .bottom-nav__icon-wrap > svg {
-  color: var(--nuit-icon-muted, #737373);
+  color: var(--nuit-icon, #b3b3b3);
 }
 
 html[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.is-active::before,
 html[data-theme="nuit"], .app-shell--nuit .bottom-nav__tab.active::before,
 html[data-theme="nuit"], .app-shell--nuit .bottom-nav button.active::before {
-  background: color-mix(in srgb, var(--nuit-icon-active, #e8e8e8) 8%, #000000);
-  box-shadow: none;
+  opacity: 1;
+  background: var(--nuit-primary-gradient, linear-gradient(135deg, #c8c8c8, #8f8f8f));
+  box-shadow: var(--nuit-primary-shadow, none);
 }
 
 html[data-theme="nuit"], .app-shell--nuit .details-latest-chapter > svg {
-  background: #0a0a0a;
-  border: 1px solid #242424;
-  color: var(--nuit-icon, #b3b3b3);
+  background: var(--nuit-primary-gradient, linear-gradient(135deg, #c8c8c8, #8f8f8f));
+  border: 0;
+  color: var(--nuit-primary-text, #f5f5f5);
 }
 
 html[data-theme="nuit"], .app-shell--nuit .content .hero-card__pill > svg {

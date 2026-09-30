@@ -187,7 +187,7 @@ test("parseRealmChapter rejects locked page", () => {
   );
 });
 
-test("handleRealmNovelRequest search uses JSON API with genre filter", async () => {
+test("handleRealmNovelRequest filters genre catalog by search title", async () => {
   const calls = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
@@ -200,7 +200,7 @@ test("handleRealmNovelRequest search uses JSON API with genre filter", async () 
           return {
             docs: [{
               id: "690f7c85419b78c5ab0ef3d0",
-              title: "رواية",
+              title: "Solo رواية",
               chapters: 12,
               category: "مترجمة",
               tags: ["اكشن"],
@@ -219,6 +219,7 @@ test("handleRealmNovelRequest search uses JSON API with genre filter", async () 
     );
     assert.equal(response.status, 200);
     assert.equal(response.body.items.length, 1);
+    assert.equal(response.body.items[0].title, "Solo رواية");
     assert.ok(calls.some((entry) => entry.includes("q=solo")));
     assert.ok(calls.some((entry) => entry.includes("tag=") || entry.includes("tag%3D")));
   } finally {

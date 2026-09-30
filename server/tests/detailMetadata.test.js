@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseChapterDateString, enrichChapterDates, resolveLastUpdatedAt } from "../lib/chapterDates.js";
+import { parseChapterDateString } from "../lib/chapterDates.js";
 import { normalizePublicationStatus, parseMadaraPublicationStatus } from "../lib/publicationStatus.js";
 import { enrichSourceDetails } from "../lib/detailEnrichment.js";
 

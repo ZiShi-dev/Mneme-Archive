@@ -1,4 +1,4 @@
-import { getSourceProfile, resolveSourceId } from "../../config/sources.js";
+import { resolveSourceId } from "../../config/sources.js";
 import { inferFollowMediaType } from "./followMediaType.js";
 
 export function getFollowKey(item) {

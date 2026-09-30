@@ -7,7 +7,6 @@ import { addReaderScrollListener } from "../lib/platform/scrollRoot.js";
 
 export function useChapterCompletion({
   enabled,
-  scrollProgress,
   progressKey,
   onComplete,
   rootSelector,

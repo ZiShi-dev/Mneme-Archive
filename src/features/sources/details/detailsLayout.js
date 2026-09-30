@@ -16,7 +16,7 @@ export function isMovieMediaType(mediaType) {
  * Reading layout (cover + meta side by side) for manga, novels, movies and standalone video feeds.
  * Cinematic stacked layout for series and anime catalogs with seasons.
  */
-export function getDetailsHeroLayout({ isVideo, mediaType, catalogStyle, sourceId }) {
+export function getDetailsHeroLayout({ isVideo, mediaType, catalogStyle }) {
   if (!isVideo || isMovieMediaType(mediaType)) {
     return DETAILS_HERO_LAYOUT.READING;
   }
@@ -38,7 +38,6 @@ export function buildDetailsScreenClasses({
   isMoviePage,
   mediaType,
   catalogStyle,
-  sourceId,
 }) {
   const classes = ["screen", "screen--live-details"];
   if (isVideo) classes.push("screen--live-video", "screen--live-anime");

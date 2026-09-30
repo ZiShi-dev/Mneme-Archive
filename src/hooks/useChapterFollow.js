@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { REMOVED_SOURCE_IDS } from "../config/sources";
 import { getItemType } from "../features/sources/contentTypes";
 import { usePersistedState } from "./usePersistedState";
 import { buildFollowItem, getFollowKey } from "../lib/updates/followKeys";
@@ -32,6 +33,30 @@ export function useChapterFollow() {
 
   preferencesRef.current = preferences;
   snapshotsRef.current = snapshots;
+
+  useEffect(() => {
+    const dropRemoved = (record) => {
+      if (!record || typeof record !== "object" || Array.isArray(record)) return record;
+      let changed = false;
+      const next = {};
+      for (const [key, value] of Object.entries(record)) {
+        const prefix = String(key).split(":")[0];
+        if (REMOVED_SOURCE_IDS.has(prefix) || REMOVED_SOURCE_IDS.has(value?.sourceId)) {
+          changed = true;
+          continue;
+        }
+        next[key] = value;
+      }
+      return changed ? next : record;
+    };
+    setPreferences((current) => dropRemoved(current));
+    setSnapshots((current) => dropRemoved(current));
+    setFeed((current) => {
+      if (!Array.isArray(current)) return current;
+      const next = current.filter((entry) => !REMOVED_SOURCE_IDS.has(entry?.sourceId));
+      return next.length === current.length ? current : next;
+    });
+  }, [setFeed, setPreferences, setSnapshots]);
 
   const followedCount = useMemo(
     () => Object.values(preferences).filter((entry) => entry?.enabled !== false).length,

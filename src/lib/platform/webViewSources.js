@@ -10,7 +10,6 @@ export const FLARE_DIRECT_SOURCE_ID_SET = new Set(FLARE_DIRECT_SOURCE_IDS);
 export const WEBVIEW_SOURCE_IDS = Object.freeze([
   "azorafly",
   "galaxynovels",
-  "novelphoenix",
 ]);
 
 export const WEBVIEW_SOURCE_ID_SET = new Set(WEBVIEW_SOURCE_IDS);

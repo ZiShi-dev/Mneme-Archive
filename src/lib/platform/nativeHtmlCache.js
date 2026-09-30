@@ -77,31 +77,18 @@ export function normalizeNativeHtmlUrl(url = "") {
       }
     }
 
-    if (host === "novelphoenix.com" || host === "www.novelphoenix.com") {
-      const path = stripTrailingSlash(parsed.pathname);
-      if (!path || path === "/genre-all/sort-new/status-all/all-novel") {
-        const page = parsed.searchParams.get("page") || "1";
-        if (page === "1") {
-          parsed.pathname = "/genre-all/sort-new/status-all/all-novel";
-          parsed.search = "";
-          parsed.hash = "";
-          return `${parsed.origin}${parsed.pathname}`;
-        }
-      }
-    }
-
     if (host === "novelsparadise.site" || host === "www.novelsparadise.site") {
       const path = stripTrailingSlash(parsed.pathname);
-      if (path === "/series") {
+      if (path === "/np-light/series-list") {
         const page = parsed.searchParams.get("page") || "1";
         const order = parsed.searchParams.get("order") || "latest";
         const status = parsed.searchParams.get("status") || "";
-        const hasFilters = parsed.searchParams.has("s")
-          || [...parsed.searchParams.keys()].some((key) => key.startsWith("genre") || key.startsWith("type"));
+        const hasFilters = parsed.searchParams.has("q")
+          || [...parsed.searchParams.keys()].some((key) => key.startsWith("genres") || key.startsWith("types") || key.startsWith("languages"));
         if (page === "1" && order === "latest" && !status && !hasFilters) {
           parsed.search = "";
           parsed.hash = "";
-          return `${parsed.origin}/series/`;
+          return `${parsed.origin}/np-light/series-list/`;
         }
       }
     }

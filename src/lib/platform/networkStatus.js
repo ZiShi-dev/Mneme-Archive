@@ -33,7 +33,11 @@ export function mapConnectionType(connectionType, connected = true, saveData = f
     if (isChromebookApp) {
       return { wifiLike: true, label: t("network.ethernet"), connectionType: type || "unknown" };
     }
-    return { wifiLike: false, label: t("network.unknown"), connectionType: type || "unknown" };
+    // Android signale souvent "unknown" même en Wi-Fi — ne pas brider le lecteur.
+    if (!type || type === "unknown") {
+      return { wifiLike: true, label: t("network.unknown"), connectionType: type || "unknown" };
+    }
+    return { wifiLike: false, label: t("network.unknown"), connectionType: type };
   }
   return { wifiLike: true, label: t("network.ethernet"), connectionType: type || "unknown" };
 }

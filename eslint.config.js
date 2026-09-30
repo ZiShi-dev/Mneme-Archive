@@ -16,6 +16,8 @@ export default [
       "test-results/**",
       "docker/**",
       ".cursor/**",
+      ".tmp*/**",
+      ".tmp-*",
     ],
   },
   js.configs.recommended,

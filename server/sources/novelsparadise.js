@@ -6,7 +6,6 @@ import {
   applyRecentChapterFields,
   catalogNeedsRecentEnrich,
   enrichCatalogItems,
-  normalizeRecentChapters,
   recentChaptersFromList,
 } from "../lib/catalogChapters.js";
 import { normalizeChapterList, extractChapterNumberFromUrl } from "../lib/chapterOrdering.js";
@@ -61,7 +60,10 @@ function createFetcher(baseUrl = DEFAULT_BASE_URL) {
 
 function isParadiseCatalogUrl(url = "") {
   try {
-    return new URL(url, DEFAULT_BASE_URL).pathname.startsWith("/series");
+    const path = new URL(url, DEFAULT_BASE_URL).pathname;
+    return path.startsWith("/series")
+      || path.includes("/series-list")
+      || path.includes("/np-light/search");
   } catch {
     return false;
   }
@@ -93,9 +95,21 @@ function assertParadiseHost(rawUrl, ctx = DEFAULT_CTX) {
 }
 
 export function slugFromPath(pathname) {
-  const parts = pathname.split("/").filter(Boolean);
-  if (parts[0] === "series" && parts[1]) return parts[1];
-  return parts[0] || "";
+  const parts = String(pathname || "").split("/").filter(Boolean);
+  const chapterPart = [...parts].reverse().find((part) => /^chapter-\d/i.test(part));
+  if (chapterPart) return chapterPart;
+  const seriesIndex = parts.lastIndexOf("series");
+  if (seriesIndex >= 0 && parts[seriesIndex + 1]) return decodeURIComponent(parts[seriesIndex + 1]);
+  return decodeURIComponent(parts[0] || "");
+}
+
+export function seriesSlugFromPath(pathname) {
+  const parts = String(pathname || "").split("/").filter(Boolean);
+  const seriesIndex = parts.lastIndexOf("series");
+  if (seriesIndex >= 0 && parts[seriesIndex + 1]) return decodeURIComponent(parts[seriesIndex + 1]);
+  const slug = decodeURIComponent(parts[0] || "");
+  if (!slug || slug === "series" || slug === "np-light" || slug === "series-list") return "";
+  return seriesSlugFromSlug(slug);
 }
 
 export function seriesSlugFromSlug(slug) {
@@ -103,24 +117,32 @@ export function seriesSlugFromSlug(slug) {
 }
 
 export function buildSeriesUrl(seriesSlug, baseUrl = DEFAULT_BASE_URL) {
-  return `${baseUrl}/series/${seriesSlug}/`;
+  return new URL(`${baseUrl}/np-light/series/${seriesSlug}/`).toString();
+}
+
+export function buildChapterUrl(seriesSlug, number, baseUrl = DEFAULT_BASE_URL) {
+  return new URL(`${baseUrl}/np-light/series/${seriesSlug}/chapter-${number}/`).toString();
 }
 
 export function normalizeSeriesUrl(rawUrl, baseUrl = DEFAULT_BASE_URL) {
   const ctx = createHostContext(baseUrl);
   const url = assertParadiseHost(rawUrl, ctx);
-  const slug = slugFromPath(url.pathname);
-  if (!slug) throw new Error("رابط Novels Paradise غير صالح");
-  return buildSeriesUrl(seriesSlugFromSlug(slug), ctx.baseUrl);
+  const slug = seriesSlugFromPath(url.pathname);
+  if (!slug || slug === "series-list") throw new Error("رابط Novels Paradise غير صالح");
+  return buildSeriesUrl(slug, ctx.baseUrl);
 }
 
 export function normalizeChapterUrl(rawUrl, baseUrl = DEFAULT_BASE_URL) {
   const ctx = createHostContext(baseUrl);
   const url = assertParadiseHost(rawUrl, ctx);
+  const chapterMatch = url.pathname.match(/\/chapter-(\d+(?:\.\d+)?)\/?$/i);
+  const seriesSlug = seriesSlugFromPath(url.pathname);
+  if (chapterMatch && seriesSlug) return buildChapterUrl(seriesSlug, chapterMatch[1], ctx.baseUrl);
   const slug = slugFromPath(url.pathname);
-  if (!slug || slug === "series") throw new Error("رابط فصل Novels Paradise غير صالح");
+  if (!slug || slug === "series" || slug === "series-list") throw new Error("رابط فصل Novels Paradise غير صالح");
   if (!/-\d+$/.test(slug)) throw new Error("رابط فصل Novels Paradise غير صالح");
-  return `${ctx.baseUrl}/${slug}/`;
+  const number = slug.match(/-(\d+(?:\.\d+)?)$/)[1];
+  return buildChapterUrl(seriesSlugFromSlug(slug), number, ctx.baseUrl);
 }
 
 export function normalizeParadiseChapterList(chapters = []) {
@@ -248,12 +270,18 @@ function defaultExtractCatalogChapterNumber(text = "", chapterUrl = "") {
 
 export function parseCatalogChaptersFromArticle(article, baseUrl = DEFAULT_BASE_URL, extractNumber = defaultExtractCatalogChapterNumber) {
   const chapters = [];
-  for (const match of article.matchAll(/class="[^"]*nchapter[^"]*"[^>]*>[\s\S]*?<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+  const patterns = [
+    /class="[^"]*nchapter[^"]*"[^>]*>[\s\S]*?<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,
+    /<a\b[^>]*class="[^"]*card-meta-chapter[^"]*"[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,
+  ];
+  for (const pattern of patterns) {
+  for (const match of article.matchAll(pattern)) {
     const chapterUrl = new URL(decodeHtml(match[1]), baseUrl).toString();
     const label = textOnly(match[2]);
     const number = extractNumber(label, chapterUrl);
-    if (!chapterUrl || !number) continue;
+    if (!chapterUrl || !number || number === "0") continue;
     chapters.push({ number, name: label || number, url: chapterUrl });
+  }
   }
   return applyRecentChapterFields(
     { latestChapter: "—", latestChapterUrl: null, recentChapters: [] },
@@ -292,13 +320,13 @@ export function catalogHasMorePages(html, page = 1, pageSize = PARADISE_CATALOG_
   if (/<link\b[^>]*rel=["']next["']/i.test(html)) return true;
 
   const pageFromHref = (href = "") => {
-    const match = href.match(/[?&]page=(\d+)/i);
+    const match = String(href).match(/(?:[?&]|&amp;)page=(\d+)/i);
     return match ? Number(match[1]) : 0;
   };
 
   const hpageBlock = html.match(/<div[^>]*class="[^"]*hpage[^"]*"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ?? "";
   if (hpageBlock) {
-    const linkedPages = [...hpageBlock.matchAll(/[?&]page=(\d+)/gi)].map((match) => Number(match[1]));
+    const linkedPages = [...hpageBlock.matchAll(/(?:[?&]|&amp;)page=(\d+)/gi)].map((match) => Number(match[1]));
     const maxLinkedPage = linkedPages.reduce((max, value) => Math.max(max, value), 0);
     if (maxLinkedPage > page) return true;
 
@@ -315,12 +343,18 @@ export function catalogHasMorePages(html, page = 1, pageSize = PARADISE_CATALOG_
     if (!linkedPage || linkedPage > page) return true;
   }
 
+  const pagerBlock = html.match(/<nav[^>]*class="[^"]*\bpager\b[^"]*"[^>]*>([\s\S]*?)<\/nav>/i)?.[1] ?? "";
+  if (pagerBlock) {
+    const linkedPages = [...pagerBlock.matchAll(/(?:[?&]|&amp;)page=(\d+)/gi)].map((match) => Number(match[1]));
+    if (linkedPages.some((value) => value > page)) return true;
+  }
+
   const itemCount = (html.match(/<article\b/gi) || []).length;
   return itemCount >= pageSize;
 }
 
 function extractParadiseFiltersForm(html = "") {
-  return html.match(/<form[^>]*class=["'][^"']*filters[^"']*["'][^>]*>[\s\S]*?<\/form>/i)?.[0] ?? "";
+  return html.match(/<form[^>]*class=["'][^"']*(?:filters|series-filter-panel)[^"']*["'][^>]*>[\s\S]*?<\/form>/i)?.[0] ?? "";
 }
 
 function decodeParadiseFilterValue(raw = "") {
@@ -344,10 +378,17 @@ function scoreParadiseFilterValue(decoded = "", raw = "") {
 export function parseParadiseFilterCheckboxes(html, fieldName) {
   const form = extractParadiseFiltersForm(html);
   const byName = new Map();
-  const pattern = new RegExp(
-    `<li>\\s*<input\\b[^>]*\\bname=["']${fieldName}\\[\\]["'][^>]*\\bvalue=["']([^"']*)["'][^>]*>\\s*<label\\b[^>]*>([\\s\\S]*?)<\\/label>\\s*<\\/li>`,
-    "gi",
-  );
+  const patterns = [
+    new RegExp(
+      `<li>\\s*<input\\b[^>]*\\bname=["']${fieldName}\\[\\]["'][^>]*\\bvalue=["']([^"']*)["'][^>]*>\\s*<label\\b[^>]*>([\\s\\S]*?)<\\/label>\\s*<\\/li>`,
+      "gi",
+    ),
+    new RegExp(
+      `<label\\b[^>]*>\\s*<input\\b[^>]*\\bname=["']${fieldName}\\[\\]["'][^>]*\\bvalue=["']([^"']*)["'][^>]*>\\s*([\\s\\S]*?)<\\/label>`,
+      "gi",
+    ),
+  ];
+  for (const pattern of patterns) {
   for (const match of form.matchAll(pattern)) {
     const rawValue = match[1];
     const decoded = decodeParadiseFilterValue(rawValue);
@@ -365,35 +406,50 @@ export function parseParadiseFilterCheckboxes(html, fieldName) {
       byName.set(key, candidate);
     }
   }
+  }
   return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name, "ar"));
 }
 
 export function parseParadiseFilters(html) {
+  const categories = parseParadiseFilterCheckboxes(html, "genre");
+  const lightCategories = parseParadiseFilterCheckboxes(html, "genres");
+  const tags = parseParadiseFilterCheckboxes(html, "type");
+  const lightTags = parseParadiseFilterCheckboxes(html, "types");
   return {
-    categories: parseParadiseFilterCheckboxes(html, "genre"),
-    tags: parseParadiseFilterCheckboxes(html, "type"),
+    categories: categories.length ? categories : lightCategories,
+    tags: tags.length ? tags : lightTags,
   };
 }
 
 function assertParadiseFilterSlug(value, label) {
   const slug = value?.trim() ?? "";
   if (!slug) return "";
-  if (!/^[\p{L}\p{N}+_.-]+$/u.test(slug)) throw new Error(`${label} Novels Paradise غير صالح`);
+  if (!/^[\p{L}\p{N}+_.,&()' -]+$/u.test(slug)) throw new Error(`${label} Novels Paradise غير صالح`);
   return slug;
 }
 
 function buildParadiseCatalogUrl(page, { status = "", order = "latest", genre = "", tag = "" } = {}, baseUrl = DEFAULT_BASE_URL) {
-  const query = new URL(`${baseUrl}/series/`);
+  const query = new URL(`${baseUrl}/np-light/series-list/`);
   query.searchParams.set("page", String(page));
-  query.searchParams.set("status", status);
-  query.searchParams.set("order", order);
-  if (genre) query.searchParams.append("genre[]", genre);
-  if (tag) query.searchParams.append("type[]", tag);
+  if (status && status !== "all") query.searchParams.set("status", status);
+  query.searchParams.set("order", order || "latest");
+  if (genre) query.searchParams.append("genres[]", genre);
+  if (tag) query.searchParams.append("types[]", tag);
   return query.toString();
 }
 
+function absoluteAssetUrl(raw = "", baseUrl = DEFAULT_BASE_URL) {
+  if (!raw) return "";
+  try {
+    return new URL(decodeHtml(raw), baseUrl).toString();
+  } catch {
+    return decodeHtml(raw);
+  }
+}
+
 function mapCatalogItem(rawTitle, href, cover, article = "", baseUrl = DEFAULT_BASE_URL) {
-  const slug = seriesSlugFromSlug(slugFromPath(new URL(href, baseUrl).pathname));
+  const pathname = new URL(href, baseUrl).pathname;
+  const slug = seriesSlugFromPath(pathname) || seriesSlugFromSlug(slugFromPath(pathname));
   const alter = article.match(/<span class="alter">([\s\S]*?)<\/span>/i)?.[1] ?? "";
   const excerptTitle = parseCatalogArabicTitleFromExcerpt(article);
   const { title, altTitle } = resolveParadiseTitles(rawTitle || excerptTitle, alter || excerptTitle);
@@ -402,7 +458,7 @@ function mapCatalogItem(rawTitle, href, cover, article = "", baseUrl = DEFAULT_B
     title,
     altTitle,
     url: buildSeriesUrl(slug, baseUrl),
-    cover: decodeHtml(cover),
+    cover: absoluteAssetUrl(cover, baseUrl),
     source: SOURCE_NAME,
     sourceId: SOURCE_ID,
     mediaType: "novel",
@@ -411,7 +467,26 @@ function mapCatalogItem(rawTitle, href, cover, article = "", baseUrl = DEFAULT_B
   };
 }
 
+function parseLightParadiseCatalog(html, baseUrl = DEFAULT_BASE_URL) {
+  const results = [];
+  const seen = new Set();
+  for (const block of html.matchAll(/<article\b[^>]*class="[^"]*\bseries-card\b[^"]*"[^>]*>[\s\S]*?<\/article>/gi)) {
+    const article = block[0];
+    const main = article.match(/<a\b[^>]*class="[^"]*series-card-main[^"]*"[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
+    if (!main) continue;
+    const title = textOnly(main[2].match(/<h2[^>]*>([\s\S]*?)<\/h2>/i)?.[1] ?? "");
+    const imageTag = main[2].match(/<img\b[^>]*>/i)?.[0] ?? "";
+    const item = mapCatalogItem(title, decodeHtml(main[1]), parseImageUrl(imageTag), article, baseUrl);
+    if (!item.title || !item.url.includes("/series/") || seen.has(item.id)) continue;
+    seen.add(item.id);
+    results.push(item);
+  }
+  return results;
+}
+
 export function parseParadiseCatalog(html, baseUrl = DEFAULT_BASE_URL) {
+  const lightItems = parseLightParadiseCatalog(html, baseUrl);
+  if (lightItems.length) return lightItems;
   const results = [];
   const seen = new Set();
   const articlePattern = /<article\b[\s\S]*?<\/article>/gi;
@@ -437,13 +512,28 @@ export function extractEplisterListBlocks(html) {
   return [...html.matchAll(pattern)].map((match) => match[1]);
 }
 
+function parseLightChapterRows(html, ctx = DEFAULT_CTX) {
+  const chapters = [];
+  const seen = new Set();
+  for (const match of html.matchAll(/<a\b[^>]*class="[^"]*\bchapter-row\b[^"]*"[^>]*>[\s\S]*?<\/a>/gi)) {
+    const block = match[0];
+    const href = block.match(/href=["']([^"']+)["']/i)?.[1];
+    if (!href || seen.has(href)) continue;
+    seen.add(href);
+    const number = block.match(/data-chapter-number=["']([^"']+)["']/i)?.[1] ?? "";
+    const title = block.match(/<span[^>]*>([\s\S]*?)<\/span>/i)?.[1] ?? "";
+    const date = block.match(/<time[^>]*>([\s\S]*?)<\/time>/i)?.[1] ?? "";
+    const entry = mapParadiseChapterEntry({ url: href, eplNum: number, eplTitle: title, date }, ctx);
+    if (entry) chapters.push(entry);
+  }
+  return normalizeParadiseChapterList(chapters);
+}
+
 export function parseParadiseChapters(html, seriesUrl, ctx = DEFAULT_CTX) {
   const chapters = [];
   const seen = new Set();
   const eplisterBlocks = extractEplisterListBlocks(html);
-  if (!eplisterBlocks.length) {
-    return chapters;
-  }
+  if (!eplisterBlocks.length) return parseLightChapterRows(html, ctx);
   for (const eplisterBlock of eplisterBlocks) {
     for (const match of eplisterBlock.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)) {
       const block = match[1];
@@ -467,27 +557,48 @@ async function fetchParadiseChapterHtml(chapterUrl, remoteFetcher) {
   return remoteFetcher(chapterUrl);
 }
 
+function parseMutedAlternateTitle(raw = "") {
+  const text = textOnly(raw);
+  if (!text) return "";
+  try {
+    const parsed = JSON.parse(text);
+    if (Array.isArray(parsed)) return parsed.map((entry) => textOnly(entry)).filter(Boolean).join(" · ");
+  } catch {
+    // Keep the raw muted line when it is not a JSON list.
+  }
+  return text;
+}
+
 function parseParadiseDetails(html, url, ctx = DEFAULT_CTX) {
   const primaryTitle = textOnly(
     html.match(/<h1[^>]*class="[^"]*entry-title[^"]*"[^>]*>([\s\S]*?)<\/h1>/i)?.[1]
+    ?? html.match(/<header[^>]*class="[^"]*series-hero[^"]*"[\s\S]*?<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1]
     ?? html.match(/<meta[^>]*property=["']og:title["'][^>]*content=["']([^"']+)["']/i)?.[1]?.split(" - ")?.[0]
     ?? "",
   );
-  const alternateTitle = textOnly(html.match(/<span class="alter">([\s\S]*?)<\/span>/i)?.[1] ?? "");
+  const alternateTitle = parseMutedAlternateTitle(
+    html.match(/<span class="alter">([\s\S]*?)<\/span>/i)?.[1]
+    ?? html.match(/<p class="muted">([\s\S]*?)<\/p>/i)?.[1]
+    ?? "",
+  );
   const { title, altTitle } = resolveParadiseTitles(primaryTitle, alternateTitle);
-  const coverTag = html.match(/<(?:div[^>]*class="[^"]*(?:thumb|thumbook)[^"]*"[^>]*>[\s\S]*?)<img\b[^>]*>/i)?.[0]
+  const coverTag = html.match(/<img\b[^>]*class="[^"]*series-cover-poster[^"]*"[^>]*>/i)?.[0]
+    ?? html.match(/<(?:div[^>]*class="[^"]*(?:thumb|thumbook)[^"]*"[^>]*>[\s\S]*?)<img\b[^>]*>/i)?.[0]
     ?? html.match(/<img\b[^>]*class="[^"]*ts-post-image[^"]*"[^>]*>/i)?.[0]
     ?? "";
-  const cover = parseImageUrl(coverTag)
+  const cover = absoluteAssetUrl(parseImageUrl(coverTag), ctx.baseUrl)
     || decodeHtml(html.match(/<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i)?.[1] ?? "");
   const summary = textOnly(
-    html.match(/<div[^>]*class="[^"]*entry-content[^"]*"[^>]*>([\s\S]*?)<\/div>/i)?.[1]
+    html.match(/<div[^>]*class="[^"]*description-full[^"]*"[^>]*>([\s\S]*?)<\/div>/i)?.[1]
+    ?? html.match(/<section[^>]*class="[^"]*\bdescription\b[^"]*"[^>]*>([\s\S]*?)<\/section>/i)?.[1]
+    ?? html.match(/<div[^>]*class="[^"]*entry-content[^"]*"[^>]*>([\s\S]*?)<\/div>/i)?.[1]
     ?? html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i)?.[1]
     ?? "",
   );
   const chapters = parseParadiseChapters(html, url, ctx);
   const taxonomies = parseDetailTaxonomies(html, ctx.baseUrl);
-  const seriesSlug = seriesSlugFromSlug(slugFromPath(new URL(url).pathname));
+  const seriesSlug = seriesSlugFromPath(new URL(url).pathname)
+    || seriesSlugFromSlug(slugFromPath(new URL(url).pathname));
   return enrichSourceDetails({
     id: seriesSlug,
     title,
@@ -715,9 +826,22 @@ export function extractParadiseParagraphs(htmlBlock = "") {
 export function parseParadiseChapter(html, url) {
   const title = textOnly(
     html.match(/<h1[^>]*class="[^"]*entry-title[^"]*"[^>]*>([\s\S]*?)<\/h1>/i)?.[1]
+    ?? html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1]
     ?? html.match(/<meta[^>]*property=["']og:title["'][^>]*content=["']([^"']+)["']/i)?.[1]
     ?? "",
   );
+
+  const lightBlock = extractBalancedDivInnerHtml(html, /<div[^>]*class="[^"]*\bchapter-content\b[^"]*"[^>]*>/i);
+  const lightParagraphs = extractParadiseParagraphs(lightBlock);
+  if (lightParagraphs.length && !/epcontent/i.test(html)) {
+    return {
+      title: title || "فصل",
+      url,
+      kind: "novel",
+      paragraphs: lightParagraphs,
+      pages: [],
+    };
+  }
 
   const epcontentPattern = /<div[^>]*class="[^"]*epcontent[^"]*entry-content[^"]*"[^>]*>/i;
   let bestBlock = extractBalancedDivInnerHtml(html, epcontentPattern);
@@ -793,11 +917,11 @@ export async function handleNovelsParadiseRequest(requestUrl) {
     const page = Math.min(Math.max(Number(requestUrl.searchParams.get("page")) || 1, 1), 1000);
     const genre = assertParadiseFilterSlug(requestUrl.searchParams.get("genre"), "تصنيف");
     const tag = assertParadiseFilterSlug(requestUrl.searchParams.get("tag"), "وسم");
-    const target = new URL(`${ctx.baseUrl}/series/`);
-    target.searchParams.set("page", String(page));
-    target.searchParams.set("s", query);
-    if (genre) target.searchParams.append("genre[]", genre);
-    if (tag) target.searchParams.append("type[]", tag);
+    const target = new URL(`${ctx.baseUrl}/np-light/search/`);
+    if (page > 1) target.searchParams.set("page", String(page));
+    target.searchParams.set("q", query);
+    if (genre) target.searchParams.append("genres[]", genre);
+    if (tag) target.searchParams.append("types[]", tag);
     const html = await fetchHtml(target.toString());
     assertParadiseCatalogHtml(target.toString(), html);
     const items = parseParadiseCatalog(html, ctx.baseUrl).slice(0, PARADISE_CATALOG_PAGE_SIZE);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSourceEmbedUrl, usesSourceEmbedProxy, wiflixEmbedNeedsProxy } from "../lib/video/sourceEmbedProxy.js";
+import { buildSourceEmbedUrl, wiflixEmbedNeedsProxy } from "../lib/video/sourceEmbedProxy.js";
 import {
   findNextPlaybackSourceIndex,
   isEmbedOnlyPlaybackSource,

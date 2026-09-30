@@ -1,7 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_APP_SETTINGS } from "../lib/settings/defaults.js";
-import { normalizeSettings } from "../lib/settings/normalizeSettings.js";
 import {
   getDefaultSourceBaseUrl,
   getEffectiveSourceBaseUrl,

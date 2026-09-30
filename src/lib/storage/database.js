@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
-import { isChromebookApp } from "../../config/appFlavor";
-import { DB_NAME, DB_VERSION } from "./constants";
+import { isChromebookApp } from "../../config/appFlavor.js";
+import { DB_NAME, DB_VERSION } from "./constants.js";
 
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS app_meta (
@@ -122,7 +122,7 @@ async function openDatabaseInternal() {
       DB_OPEN_TIMEOUT_MS,
       "openDatabase",
     );
-  } catch (primaryError) {
+  } catch {
     await resetDatabaseFiles(sqliteConnection);
     db = await withTimeout(
       createDatabaseConnection(sqliteConnection, FRESH_ENCRYPTED_OPTIONS),

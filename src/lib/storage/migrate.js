@@ -1,5 +1,5 @@
 import { isAllowedStorageKey } from "./security";
-import { kvGet, kvSet, kvHasSync } from "./kvStore";
+import { kvSet, kvHasSync } from "./kvStore";
 import { STORAGE_META_MIGRATED } from "./constants";
 
 const LEGACY_KEYS = [

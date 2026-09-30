@@ -1,8 +1,6 @@
 import { kvGet, kvSet } from "../storage/initStorage.js";
 import { buildDownloadId } from "./downloadsModel.js";
 import {
-  backgroundJobProgress,
-  buildBackgroundJob,
   isResumableBackgroundJob,
   normalizeBackgroundDownloadQueue,
   normalizeBackgroundJob,
@@ -88,4 +86,11 @@ export async function findDisplayBackgroundJob() {
   return queue.jobs.find(
     (job) => job.status === "paused" && job.pendingUrls.length > 0,
   ) || null;
+}
+
+export async function listTrackableBackgroundJobs() {
+  const queue = await readBackgroundDownloadQueue();
+  return queue.jobs.filter(
+    (job) => isResumableBackgroundJob(job) || job.status === "running",
+  );
 }

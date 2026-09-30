@@ -560,7 +560,7 @@ export async function handleRealmNovelRequest(requestUrl) {
     const tag = requestUrl.searchParams.get("tag")?.trim() || genre;
     if (genre || tag) {
       try {
-        const { items, hasMore } = await fetchMoreCatalog(page, { tag, genre, baseUrl });
+        const { items, hasMore } = await fetchMoreCatalog(page, { q: query, tag, genre, baseUrl });
         const needle = query.toLocaleLowerCase("ar");
         const filtered = items.filter((item) => (
           `${item.title || ""} ${item.altTitle || ""} ${item.summary || ""}`.toLocaleLowerCase("ar").includes(needle)

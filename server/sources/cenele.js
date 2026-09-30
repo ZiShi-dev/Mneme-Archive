@@ -4,7 +4,6 @@ import { createCachedHtmlFetcher, fetchProxiedImage } from "../lib/httpUtils.js"
 import { normalizeSearchQuery } from "../lib/queryLimits.js";
 import { responseJson } from "../lib/responseJson.js";
 import {
-  applyRecentChapterFields,
   catalogNeedsRecentEnrich,
   enrichCatalogItems,
   recentChaptersFromList,

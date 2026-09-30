@@ -10,6 +10,7 @@ aab/
 *.xapk
 .tmp/
 .tmp_*
+.tmp-*
 .env
 .env.*
 !.env.example

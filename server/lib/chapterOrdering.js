@@ -22,7 +22,7 @@ export function extractChapterNumberFromUrl(url = "") {
     // Ignore les URLs invalides.
   }
 
-  // Realm Novel, WTR Lab, etc. : /chapter/N
+  // Realm Novel et sources similaires : /chapter/N
   const pathIndex = decoded.match(/\/chapter\/(\d+(?:\.\d+)?)(?:[/?#]|$)/i)?.[1];
   if (pathIndex) return pathIndex;
 

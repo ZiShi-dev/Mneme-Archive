@@ -64,21 +64,29 @@ test("seriesSlugFromSlug strips trailing chapter number", () => {
   assert.equal(seriesSlugFromSlug("pharaoh-means-im-just-a-big-luo-jinxian-king-1"), "pharaoh-means-im-just-a-big-luo-jinxian-king");
 });
 
-test("normalizeSeriesUrl converts chapter url to series url", () => {
+test("normalizeSeriesUrl converts legacy and light urls to the series page", () => {
   assert.equal(
     normalizeSeriesUrl("https://novelsparadise.site/pharaoh-means-im-just-a-big-luo-jinxian-king-1/"),
-    "https://novelsparadise.site/series/pharaoh-means-im-just-a-big-luo-jinxian-king/",
+    "https://novelsparadise.site/np-light/series/pharaoh-means-im-just-a-big-luo-jinxian-king/",
   );
   assert.equal(
     normalizeSeriesUrl("https://novelsparadise.site/series/pharaoh-means-im-just-a-big-luo-jinxian-king/"),
-    "https://novelsparadise.site/series/pharaoh-means-im-just-a-big-luo-jinxian-king/",
+    "https://novelsparadise.site/np-light/series/pharaoh-means-im-just-a-big-luo-jinxian-king/",
+  );
+  assert.equal(
+    normalizeSeriesUrl("https://novelsparadise.site/np-light/series/apocalypse-i-can-see-the-hp-bar/chapter-12/"),
+    "https://novelsparadise.site/np-light/series/apocalypse-i-can-see-the-hp-bar/",
   );
 });
 
-test("normalizeChapterUrl keeps chapter slug", () => {
+test("normalizeChapterUrl keeps the light chapter path", () => {
   assert.equal(
     normalizeChapterUrl("https://novelsparadise.site/pharaoh-means-im-just-a-big-luo-jinxian-king-1/"),
-    "https://novelsparadise.site/pharaoh-means-im-just-a-big-luo-jinxian-king-1/",
+    "https://novelsparadise.site/np-light/series/pharaoh-means-im-just-a-big-luo-jinxian-king/chapter-1/",
+  );
+  assert.equal(
+    normalizeChapterUrl("https://novelsparadise.site/np-light/series/apocalypse-i-can-see-the-hp-bar/chapter-1887/"),
+    "https://novelsparadise.site/np-light/series/apocalypse-i-can-see-the-hp-bar/chapter-1887/",
   );
 });
 
@@ -98,6 +106,25 @@ test("parseParadiseCatalog reads series cards with latest chapter", () => {
   assert.equal(items[0].title, "أ");
   assert.equal(items[0].altTitle, "Novel A");
   assert.equal(items[0].latestChapter, "12");
+});
+
+test("parseParadiseCatalog reads the np-light series cards", () => {
+  const html = `
+    <article class="series-card">
+      <a class="series-card-main" href="/np-light/series/novel-a/">
+        <img src="/np-light/public/uploads/series/cover.jpg" alt="رواية أ">
+        <h2>رواية أ</h2>
+      </a>
+      <a class="card-meta-row card-meta-chapter" href="/np-light/series/novel-a/chapter-12/"><span>12 فصل</span></a>
+    </article>
+  `;
+  const items = parseParadiseCatalog(html);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].id, "novel-a");
+  assert.equal(items[0].title, "رواية أ");
+  assert.equal(items[0].latestChapter, "12");
+  assert.equal(items[0].url, "https://novelsparadise.site/np-light/series/novel-a/");
+  assert.equal(items[0].cover, "https://novelsparadise.site/np-light/public/uploads/series/cover.jpg");
 });
 
 test("parseParadiseCatalog accepts relative series links", () => {

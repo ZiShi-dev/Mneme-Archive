@@ -107,8 +107,8 @@ test("sanitizeCatalogKind drops video kinds on MangaLik", () => {
 test("sanitizeCatalogKind keeps server sort presets on single-content sources", () => {
   const popular = { slug: "popular", name: "الأكثر شعبية", type: "kind", queryValue: "popular" };
   const views = { slug: "trending", name: "رائج", type: "kind", queryValue: "trending" };
-  assert.equal(sanitizeCatalogKind("novelphoenix", popular)?.queryValue, "popular");
-  assert.equal(sanitizeCatalogKind("wtrlab", views)?.queryValue, "trending");
+  assert.equal(sanitizeCatalogKind("dilar", popular)?.queryValue, "popular");
+  assert.equal(sanitizeCatalogKind("dilar", views)?.queryValue, "trending");
 });
 
 test("shouldUseCatalogScopedSearch uses catalog filter for kind tabs on filterPath sources", () => {
@@ -137,8 +137,7 @@ test("shouldUseCatalogScopedSearch uses catalog filter for kind tabs on filterPa
   assert.equal(shouldUseCatalogScopedSearch("anime4up", movies, genre, "naruto"), true);
   assert.equal(shouldUseCatalogScopedSearch("mangalik", null, genre, "naruto"), true);
   assert.equal(shouldUseCatalogScopedSearch("realmnovel", null, genre, "solo"), true);
-  assert.equal(shouldUseCatalogScopedSearch("wtrlab", { type: "kind", slug: "popular", queryValue: "popular" }, null, "solo"), true);
-  assert.equal(shouldUseCatalogScopedSearch("novelphoenix", { type: "kind", slug: "popular", queryValue: "popular" }, null, "solo"), true);
+  assert.equal(shouldUseCatalogScopedSearch("dilar", { type: "kind", slug: "popular", queryValue: "popular" }, null, "solo"), true);
 });
 
 test("catalogItemMatchesFilter covers video and reading kinds", () => {

@@ -92,8 +92,8 @@ test("normalizeNativeHtmlUrl deduplicates catalog page-1 URLs", async () => {
     "https://kolnovel.com/series/",
   );
   assert.equal(
-    normalizeNativeHtmlUrl("https://novelphoenix.com/genre-all/sort-new/status-all/all-novel?page=1"),
-    "https://novelphoenix.com/genre-all/sort-new/status-all/all-novel",
+    normalizeNativeHtmlUrl("https://novelsparadise.site/np-light/series-list/?page=1&order=latest"),
+    "https://novelsparadise.site/np-light/series-list/",
   );
 });
 
@@ -125,7 +125,7 @@ test("isMangaLikCdnImage accepts chapter CDN hosts and rejects the apex site", a
 
 test("webViewSources marks native catalog sources", async () => {
   const { WEBVIEW_SOURCE_IDS, FLARE_DIRECT_SOURCE_IDS, shouldDeferCatalogFilters } = await import("../lib/platform/webViewSources.js");
-  assert.deepEqual(WEBVIEW_SOURCE_IDS, ["azorafly", "galaxynovels", "novelphoenix"]);
+  assert.deepEqual(WEBVIEW_SOURCE_IDS, ["azorafly", "galaxynovels"]);
   assert.deepEqual(FLARE_DIRECT_SOURCE_IDS, ["mangalik", "novelsparadise"]);
   assert.equal(shouldDeferCatalogFilters("azorafly"), true);
   assert.equal(shouldDeferCatalogFilters("mangalik"), true);

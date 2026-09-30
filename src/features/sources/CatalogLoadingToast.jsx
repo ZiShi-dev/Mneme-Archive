@@ -4,21 +4,23 @@ import {
   addReaderScrollListener,
   getAppScrollElement,
 } from "../../lib/platform/scrollRoot";
-import { computeCatalogLoadingToastTop } from "../../lib/ui/toastLayout.js";
+import { measureCatalogToastPlacement } from "../../lib/ui/toastLayout.js";
 
 export function CatalogLoadingToast({ visible, label, hint = "" }) {
-  const [top, setTop] = useState(0);
+  const [placement, setPlacement] = useState(() => measureCatalogToastPlacement());
 
   useEffect(() => {
     if (!visible) return undefined;
     const root = getAppScrollElement();
-    const sync = () => setTop(computeCatalogLoadingToastTop(root));
+    const sync = () => setPlacement(measureCatalogToastPlacement(root));
     sync();
     const onResize = () => sync();
     window.addEventListener("resize", onResize);
+    window.addEventListener("nativeinsets", onResize);
     const detachScroll = addReaderScrollListener(sync);
     return () => {
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("nativeinsets", onResize);
       detachScroll();
     };
   }, [visible]);
@@ -28,7 +30,11 @@ export function CatalogLoadingToast({ visible, label, hint = "" }) {
   return (
     <div
       className="catalog-loading-toast"
-      style={{ top: `${top}px` }}
+      style={{
+        top: `${placement.top}px`,
+        left: `${placement.left}px`,
+        maxWidth: `${placement.maxWidth}px`,
+      }}
       role="status"
       aria-live="polite"
       aria-atomic="true"

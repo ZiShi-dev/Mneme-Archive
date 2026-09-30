@@ -1,5 +1,4 @@
 import { getDefaultFlareSolverrUrl } from "./flareSolverrUrl.js";
-import { normalizeSourceBaseUrlOverrides } from "./sourceBaseUrls.js";
 
 export const PRELOAD_PAGES_MIN = 1;
 export const PRELOAD_PAGES_MAX = 30;

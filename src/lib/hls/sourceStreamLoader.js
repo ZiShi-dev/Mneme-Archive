@@ -3,7 +3,7 @@ import { FetchLoader } from "hls.js";
 import { t } from "../../i18n/runtime.js";
 
 const isNative = () => Capacitor.isNativePlatform();
-const useSourceBridge = () => isNative();
+const sourceBridgeEnabled = () => isNative();
 
 function copyArrayBuffer(buffer) {
   if (buffer instanceof ArrayBuffer) {
@@ -59,7 +59,7 @@ async function fetchViaHttp(requestUrl, responseType = "text") {
 
 export async function fetchAnimeStreamPayload(requestUrl, responseType = "text") {
   const sourcePath = toAnimeStreamPath(requestUrl);
-  if (useSourceBridge()) return fetchViaBridge(sourcePath, responseType);
+  if (sourceBridgeEnabled()) return fetchViaBridge(sourcePath, responseType);
   return fetchViaHttp(requestUrl, responseType);
 }
 

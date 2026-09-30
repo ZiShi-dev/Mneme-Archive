@@ -36,7 +36,6 @@ import {
   firstPlayableEpisode,
   frenchStreamAudioLanguagesFromEpisodeData,
   parseFrenchStreamSeriesChapters,
-  rememberFrenchStreamEpisodeData,
 } from "./frenchstreamEpisodes.js";
 import {
   clearFrenchStreamCatalogCaches,
@@ -46,13 +45,7 @@ import {
   fetchFrenchStreamSearchHtmlCached,
   fetchRelatedFrenchStreamMovies,
   FRENCH_STREAM_CATALOG_PAGE_SIZE,
-  frenchStreamSeriesNeedsEnrich,
-  isRelatedFrenchStreamTitle,
-  parseFrenchStreamCatalog,
-  parseFrenchStreamFilters,
   parseFrenchStreamSearch,
-  pickRelatedFrenchStreamMovies,
-  relatedSearchQuery,
   searchHasMore,
 } from "./frenchstreamCatalog.js";
 
