@@ -33,13 +33,14 @@ export async function runBackgroundFollowSync() {
 
   const preferences = await kvGet(STORAGE_KEYS.preferences, {});
   const snapshots = await kvGet(STORAGE_KEYS.snapshots, {});
+  const sources = await kvGet("mangashelf:v4:sources", []);
   const followedCount = Object.values(preferences).filter((entry) => entry?.enabled !== false).length;
 
   if (!followedCount) {
     return { events: [], errors: [], skipped: true };
   }
 
-  const result = await syncAllFollowedTitles(preferences, snapshots);
+  const result = await syncAllFollowedTitles(preferences, snapshots, { sources });
 
   if (result.snapshots) {
     await kvSet(STORAGE_KEYS.snapshots, result.snapshots);

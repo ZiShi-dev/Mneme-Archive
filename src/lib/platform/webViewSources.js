@@ -2,6 +2,7 @@
 export const FLARE_DIRECT_SOURCE_IDS = Object.freeze([
   "mangalik",
   "novelsparadise",
+  "manga18club",
 ]);
 
 export const FLARE_DIRECT_SOURCE_ID_SET = new Set(FLARE_DIRECT_SOURCE_IDS);

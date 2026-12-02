@@ -4,30 +4,31 @@ import { fetchHtmlViaFlareSolverr } from "../../../server/lib/flareSolverr.js";
 import { getFlareSolverrConfig } from "../../../server/lib/flareSolverrConfig.js";
 import { configureSourceNativeFetch } from "../../../server/lib/nativeFetchBridge.js";
 import { t } from "../../i18n/runtime.js";
-import { getMeteredNetworkLimits } from "./dataSaver.js";
+import { allowsSourceNetworkUse, getMeteredNetworkLimits } from "./dataSaver.js";
 import { fetchNativeHtmlWithCache } from "./nativeHtmlCache.js";
 
 export { WEBVIEW_SOURCE_IDS, usesWebViewSource, usesFlareDirectSource, shouldDeferCatalogFilters } from "./webViewSources.js";
 export { clearNativeHtmlCache, invalidateNativeHtmlCache, normalizeNativeHtmlUrl } from "./nativeHtmlCache.js";
 
-/** Hôtes avec challenge CF réel → Flare d’abord. Les autres (WebView) passent par le natif. */
-const FLARE_FIRST_HOST_RE = /(?:^|\.)(?:mangalik\.net|novelsparadise\.site)$/i;
-/** CDN chapitre / jaquette : HTTP + Referer suffit, pas de plugin base64. */
-const MANGALIK_CDN_HOST_RE = /(?:^|\.)(?:tempsolo\.mangalik\.net|io\.mangalik\.net)$/i;
+/** Hôtes HTML derrière Cloudflare. Les CDN d’images passent par le réseau du navigateur. */
+const FLARE_FIRST_HOST_RE = /(?:^|\.)(?:mangalik\.net|novelsparadise\.site|manga18\.club)$/i;
 
 function prefersFlareFirst(url = "") {
   try {
+    if (isMangaLikCdnImage(url)) return false;
     const host = new URL(url).hostname;
-    if (MANGALIK_CDN_HOST_RE.test(host)) return false;
+    if (/(?:^|\.)(?:cdn|azmin)\.manga18\.club$/i.test(host)) return false;
     return FLARE_FIRST_HOST_RE.test(host);
   } catch {
     return false;
   }
 }
-
+/** CDN chapitre / jaquette : le réseau du WebView (HTTP/2, plusieurs connexions), pas le pont base64. */
 export function isMangaLikCdnImage(url = "") {
   try {
-    return MANGALIK_CDN_HOST_RE.test(new URL(url).hostname);
+    const host = new URL(url).hostname.toLowerCase();
+    if (host === "mangalik.net" || host === "www.mangalik.net") return false;
+    return host.endsWith(".mangalik.net");
   } catch {
     return false;
   }
@@ -111,7 +112,15 @@ function queueImageFetch(run) {
 
 function isCloudflareNativeError(error) {
   const message = error instanceof Error ? error.message : String(error || "");
-  return /cancelled|cloudflare|حماية/i.test(message);
+  return /cloudflare|حماية/i.test(message);
+}
+
+/** Un défi Cloudflare ne se débloque pas en rejouant le même HTTP. Les autres erreurs gardent un seul essai court. */
+export function nativeHtmlRetryPlan(error, attempt, attempts) {
+  const message = error instanceof Error ? error.message : String(error || "");
+  if (/cancelled/i.test(message) || isCloudflareNativeError(error)) return null;
+  if (attempt + 1 >= attempts) return null;
+  return 250 * (attempt + 1);
 }
 
 async function fetchHtmlViaFlareSolverrIfConfigured(url) {
@@ -134,8 +143,10 @@ async function createCloudflareNativeFetchers() {
 
   async function fetchViaWebView(url) {
     let lastError = null;
-    for (let attempt = 0; attempt < 2; attempt += 1) {
+    const attempts = getMeteredNetworkLimits().metered || /(?:^|\.)wiflix\.tv$/i.test(new URL(url).hostname) ? 1 : 2;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
       try {
+        if (!allowsSourceNetworkUse()) throw new Error(t("data.sourceNetworkBlocked"));
         return await fetchNativeHtmlWithCache(async (targetUrl) => {
           const result = await MangalikHtmlFetcher.fetchHtml({ url: targetUrl });
           if (!result?.html) throw new Error(t("errors.loadPage"));
@@ -146,9 +157,12 @@ async function createCloudflareNativeFetchers() {
         }, url);
       } catch (error) {
         lastError = error;
-        if (attempt < 1) {
-          await new Promise((resolve) => setTimeout(resolve, 1200 * (attempt + 1)));
+        const delay = nativeHtmlRetryPlan(error, attempt, attempts);
+        if (delay == null) {
+          if (/cancelled/i.test(String(error?.message || error))) throw error;
+          break;
         }
+        await new Promise((resolve) => setTimeout(resolve, delay));
       }
     }
     throw lastError ?? new Error(t("errors.loadPage"));
@@ -156,6 +170,7 @@ async function createCloudflareNativeFetchers() {
 
   return {
     fetchHtml: async (url) => queueHtmlFetch(async () => {
+      if (!allowsSourceNetworkUse()) throw new Error(t("data.sourceNetworkBlocked"));
       let lastError = null;
       const flareFirst = prefersFlareFirst(url);
 
@@ -164,6 +179,7 @@ async function createCloudflareNativeFetchers() {
         try {
           return await fetchViaWebView(url);
         } catch (webViewError) {
+          if (/cancelled/i.test(String(webViewError?.message || webViewError))) throw webViewError;
           lastError = webViewError;
         }
         try {
@@ -187,27 +203,69 @@ async function createCloudflareNativeFetchers() {
       }
     }),
     fetchImage: async (url) => queueImageFetch(async () => {
-      if (isMangaLikCdnImage(url)) {
-        const { fetchProxiedImage } = await import("../../../server/lib/httpUtils.js");
-        return fetchProxiedImage(url, "https://mangalik.net/", "MangaLik");
-      }
+      if (!allowsSourceNetworkUse()) throw new Error(t("data.sourceNetworkBlocked"));
+      const { fetchProxiedImage, sniffImageContentType } = await import("../../../server/lib/httpUtils.js");
       const toPayload = (result) => {
         if (!result?.base64) throw new Error(t("errors.loadImage"));
+        const buffer = decodeBase64(result.base64);
+        const declared = String(result.contentType || "").split(";")[0].trim().toLowerCase();
         return {
           kind: "image",
-          contentType: result.contentType || "image/jpeg",
-          buffer: decodeBase64(result.base64),
+          contentType: sniffImageContentType(buffer) || declared || "image/jpeg",
+          buffer,
         };
       };
-      try {
+      const fetchWithSiteCookies = async () => {
         const result = await MangalikHtmlFetcher.fetchImage({ url });
         return toPayload(result);
+      };
+
+      if (isMangaLikCdnImage(url)) {
+        try {
+          return await fetchProxiedImage(url, "https://mangalik.net/", "MangaLik", {
+            timeoutMs: 12_000,
+            attempts: 2,
+          });
+        } catch (httpError) {
+          try {
+            return await fetchWithSiteCookies();
+          } catch {
+            throw httpError;
+          }
+        }
+      }
+
+      try {
+        return await fetchWithSiteCookies();
       } catch (nativeError) {
         if (!prefersFlareFirst(url)) throw nativeError;
         const { fetchImageViaFlareSolverr } = await import("../../../server/lib/flareSolverr.js");
         return fetchImageViaFlareSolverr(url);
       }
     }),
+    wtrReader: async ({ rawId, chapterNo, language, slug, referer }) => {
+      if (!allowsSourceNetworkUse()) throw new Error(t("data.sourceNetworkBlocked"));
+      let result = null;
+      try {
+        result = await MangalikHtmlFetcher.postWtrReader({ rawId, chapterNo, language, translate: "ai", referer });
+      } catch {
+        result = null;
+      }
+      if (Number(result?.status) === 429) {
+        throw Object.assign(new Error("rate"), { code: "rate", status: 429 });
+      }
+      try {
+        const text = String(result?.body || "");
+        if (!isCloudflareChallengeHtml(text)) {
+          const data = JSON.parse(text);
+          if (data && typeof data === "object") return data;
+        }
+      } catch {
+        // Cloudflare ou réponse illisible : la WebView cachée refait la requête avec le même compte.
+      }
+      const fallback = await MangalikHtmlFetcher.fetchWtrlabChapter({ rawId, chapterNo, slug, language, translate: "ai" });
+      return JSON.parse(String(fallback?.payload || "null"));
+    },
   };
 }
 

@@ -99,6 +99,9 @@ html[dir="rtl"] .source-directory-card__identity small { text-align: right; }
 }
 .source-directory-card__types i { margin-inline-start: auto; color: var(--muted); font: 500 11px/1.35 var(--font-sans); }
 .source-directory-card__status { flex: 0 0 auto; margin-top: 2px; padding: 6px 10px; border-radius: 999px; background: color-mix(in srgb, var(--success) 12%, var(--white)); color: var(--success); font: 600 10px/1.2 var(--font-sans); white-space: nowrap; }
+.source-adult-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--text) 28%, transparent); color: var(--text); background: transparent; font: 700 10px/1.2 var(--font-sans); letter-spacing: 0.02em; }
+.management-source-picker__adult { margin: 0 16px 12px; padding: 12px; border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); border-radius: 14px; background: var(--black, #000); }
+.management-source-picker__adult p { margin: 6px 0 10px; color: var(--muted, var(--text)); font-size: 13px; }
 .source-directory-card__actions { display: grid; grid-template-columns: 1fr 1.2fr; gap: 8px; }
 .source-directory-card__change { min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); color: var(--muted); cursor: pointer; }
 .source-directory-card__change span { font: 600 12px/1.25 var(--font-sans); }

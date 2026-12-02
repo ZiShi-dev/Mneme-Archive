@@ -6,7 +6,7 @@ import { ChipFilterBar, ChipFilterButton } from "../../components/ui/ChipFilterB
 import { FoldFilter } from "../../components/ui/FoldFilter";
 import { SheetCloseButton } from "../../components/ui/SheetCloseButton";
 import { SheetPortal } from "../../components/ui/SheetPortal";
-import { getSourceProfile, initialSourcePreferences } from "../../config/sources";
+import { getSourceProfile, initialSourcePreferences, isAdultSource } from "../../config/sources";
 import { useI18n } from "../../i18n/I18nProvider";
 import { contentTypes } from "./contentTypes";
 import {
@@ -33,6 +33,7 @@ export function EnableSourcesSheet({
   const [type, setType] = useState("all");
   const [language, setLanguage] = useState("all");
   const [scope, setScope] = useState("all");
+  const [adultPrompt, setAdultPrompt] = useState(null);
 
   useEffect(() => {
     if (open) return undefined;
@@ -40,6 +41,7 @@ export function EnableSourcesSheet({
     setType("all");
     setLanguage("all");
     setScope("all");
+    setAdultPrompt(null);
     return undefined;
   }, [open]);
 
@@ -97,9 +99,27 @@ export function EnableSourcesSheet({
   const visibleEnabledIds = visibleSources.filter(isSourceEnabled).map((entry) => entry.id);
   const hasFilters = Boolean(query.trim()) || type !== "all" || language !== "all" || scope !== "all";
 
+  const enableIds = (ids) => {
+    if (ids.length === 1) onToggleSite(ids[0]);
+    else onSetSitesEnabled?.(ids, true);
+  };
+
+  const requestEnable = (ids) => {
+    const pending = ids.filter((id) => isAdultSource(id) && !isSourceEnabled(sources.find((entry) => entry.id === id)));
+    if (pending.length) {
+      setAdultPrompt(ids);
+      return;
+    }
+    enableIds(ids);
+  };
+
   const toggleSource = (id) => {
     if (wouldLeaveNoEnabledSource(sources, id)) {
       pushToast({ type: "info", message: t("sources.keepOne") });
+      return;
+    }
+    if (!isSourceEnabled(sources.find((entry) => entry.id === id))) {
+      requestEnable([id]);
       return;
     }
     onToggleSite(id);
@@ -107,7 +127,7 @@ export function EnableSourcesSheet({
 
   const enableVisible = () => {
     if (!visibleDisabledIds.length || !onSetSitesEnabled) return;
-    onSetSitesEnabled(visibleDisabledIds, true);
+    requestEnable(visibleDisabledIds);
   };
 
   const disableVisible = () => {
@@ -254,6 +274,7 @@ export function EnableSourcesSheet({
                       <span key={contentType}>{contentTypes[contentType]?.label || contentType}</span>
                     ))}
                     <SourceLanguageChips profile={profile} />
+                    {profile.adult ? <em className="source-adult-badge">{t("sources.adultBadge")} {t("sources.adultLabel")}</em> : null}
                     <i>{preference.mode === "full" ? t("sources.fullCatalog") : t("sources.selectedCount", { count })}</i>
                   </span>
                 </span>
@@ -274,6 +295,17 @@ export function EnableSourcesSheet({
             </div>
           )}
         </div>
+
+        {adultPrompt ? (
+          <div className="management-source-picker__adult" role="alertdialog" aria-labelledby="adult-source-title">
+            <strong id="adult-source-title">{t("sources.adultBadge")} {t("sources.adultLabel")}</strong>
+            <p>{t("sources.adultConfirm")}</p>
+            <div className="management-source-picker__actions">
+              <button type="button" className="management-source-picker__bulk" onClick={() => setAdultPrompt(null)}>{t("sources.adultCancel")}</button>
+              <button type="button" className="button button--primary" onClick={() => { const ids = adultPrompt; setAdultPrompt(null); enableIds(ids); }}>{t("sources.adultEnable")}</button>
+            </div>
+          </div>
+        ) : null}
 
         <footer className="management-source-picker__footer">
           <span>{t("sources.shownEnabled", { shown: visibleSources.length, enabled: activeCount })}</span>

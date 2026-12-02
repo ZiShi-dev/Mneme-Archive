@@ -4,7 +4,8 @@
  */
 export const SOURCE_CAPABILITIES = Object.freeze({
   mangalik: { genreFilter: true, tagFilter: true, catalogScopedSearch: true },
-  mangaforfree: { genreFilter: true, catalogScopedSearch: true },
+  rawdex: { catalogScopedSearch: true },
+  aedexnox: { genreFilter: true, catalogScopedSearch: true },
   azorafly: { genreFilter: true, catalogScopedSearch: true },
   novelsparadise: { genreFilter: true, tagFilter: true, catalogScopedSearch: true },
   kolnovel: { genreFilter: true, tagFilter: true, catalogScopedSearch: true },
@@ -16,6 +17,8 @@ export const SOURCE_CAPABILITIES = Object.freeze({
   animedar: { filterPath: true, catalogScopedSearch: true },
   frenchstream: { filterPath: true, multiTaxonomy: true, catalogScopedSearch: true },
   wiflix: { filterPath: true, multiTaxonomy: true, catalogScopedSearch: true },
+  manga18fx: { genreFilter: true, catalogScopedSearch: true },
+  manga18club: { genreFilter: true, catalogScopedSearch: true },
 });
 
 export function sourceCapability(sourceId, key) {

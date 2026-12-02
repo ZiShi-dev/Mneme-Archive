@@ -158,6 +158,7 @@ export function SourceManagementScreen({ sources, sourcePreferences, navigate, o
                     <div className="source-directory-card__types">
                       {(entryProfile.contentTypes || ["manga"]).map((type) => <span key={type}>{contentTypes[type]?.label || type}</span>)}
                       <SourceLanguageChips profile={entryProfile} />
+                      {entryProfile.adult ? <em className="source-adult-badge">{t("sources.adultBadge")} {t("sources.adultLabel")}</em> : null}
                       <i>{entryPreference.mode === "full" ? t("sources.fullCatalog") : t("sources.selectedCount", { count })}</i>
                     </div>
                     <button type="button" className="source-directory-card__configure" onClick={() => openSourceConfig(entry.id)}>
@@ -198,7 +199,7 @@ export function SourceManagementScreen({ sources, sourcePreferences, navigate, o
           <div className="source-config-modal__bar"><SheetCloseButton onClick={() => setShowConfig(false)} label={t("sources.closeConfig")} /><span>{t("sources.configure")}</span><i /></div>
           <div className="source-config-modal__body">
             <section className="source-config-panel">
-              <header className="source-config-panel__header"><SourceLogo sourceId={managedSourceId} /><div><span>{t("sources.sourceSettings")}</span><h2 id="source-config-title" dir="ltr">{profile.name}</h2><small>{profile.contentLabel} · {getSourceLanguageLabels(profile).join(" · ")}</small></div><i className={source?.enabled === false ? "offline" : ""}>{source?.enabled === false ? t("common.stopped") : t("common.active")}</i></header>
+              <header className="source-config-panel__header"><SourceLogo sourceId={managedSourceId} /><div><span>{t("sources.sourceSettings")}</span><h2 id="source-config-title" dir="ltr">{profile.name}</h2><small>{profile.contentLabel} · {getSourceLanguageLabels(profile).join(" · ")}{profile.adult ? ` · ${t("sources.adultLabel")}` : ""}</small></div><i className={source?.enabled === false ? "offline" : ""}>{source?.enabled === false ? t("common.stopped") : t("common.active")}</i></header>
               {source?.enabled === false ? <div className="source-config-disabled"><Wifi size={23} /><div><strong>{t("sources.sourceOffline")}</strong><span>{t("sources.sourceOfflineHint")}</span></div></div> : <>
                 <div className="source-mode-cards">
                   <button className={preference.mode === "full" ? "active" : ""} onClick={() => onSetSourceMode(managedSourceId, "full")}><Globe2 size={21} /><span><strong>{t("sources.modeFull")}</strong><small>{t("sources.modeFullHint")}</small></span><Check size={18} /></button>

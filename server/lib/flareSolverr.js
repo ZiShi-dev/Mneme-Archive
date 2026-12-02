@@ -20,10 +20,29 @@ function releaseFlareSlot() {
   if (next) next();
 }
 
-async function withFlareSlot(task) {
+/** `priority: "high"` (chapitre ou fiche ouverts) passe devant les tâches de fond (catalogue, enrichissement). */
+function queueHighWaiter(waiter) {
+  const firstNormal = flareWaiters.findIndex((entry) => !entry.high);
+  waiter.high = true;
+  if (firstNormal < 0) flareWaiters.push(waiter);
+  else flareWaiters.splice(firstNormal, 0, waiter);
+}
+
+/** Remonte une requête de fond déjà en file quand l’utilisateur ouvre la même page. */
+export function promoteFlareRequest(url = "") {
+  const index = flareWaiters.findIndex((entry) => !entry.high && entry.url === url);
+  if (index < 0) return false;
+  const [waiter] = flareWaiters.splice(index, 1);
+  queueHighWaiter(waiter);
+  return true;
+}
+
+async function withFlareSlot(task, { priority = "normal", url = "" } = {}) {
   if (flareActive >= FLARE_MAX_CONCURRENT) {
     await new Promise((resolve) => {
-      flareWaiters.push(resolve);
+      resolve.url = url;
+      if (priority === "high") queueHighWaiter(resolve);
+      else flareWaiters.push(resolve);
     });
   }
   flareActive += 1;
@@ -235,7 +254,7 @@ export function flareHtmlMatchesRequest(html = "", requestedUrl = "") {
     && pathParts[1] !== "ajax";
   const isHentaiChapter = pathParts[0] === "hentai" && pathParts.length >= 3;
   if (isMadaraChapter || isHentaiChapter) {
-    const hasChapterBody = /id=["']chapter-heading["']|wp-manga-chapter-img|chapter-image|chapterData|class=["'][^"']*\breading-content\b/i.test(sample);
+    const hasChapterBody = /id=["']chapter-heading["']|wp-manga-chapter-img|chapter-image|chapterData|class=["'][^"']*\breading-content\b|slides_p_path|chapter_boxImages/i.test(sample);
     if (!hasChapterBody) return false;
   }
 
@@ -344,6 +363,7 @@ export async function fetchHtmlViaFlareSolverr(url, {
   session,
   fetchImpl = fetch,
   includeAssets = false,
+  priority = "normal",
 } = {}) {
   if (!baseUrl) throw new Error("FlareSolverr non configuré");
   await validatePublicDestination(url);
@@ -411,14 +431,14 @@ export async function fetchHtmlViaFlareSolverr(url, {
       }
     }
     throw lastError ?? new Error("FlareSolverr indisponible");
-  });
+  }, { priority, url });
 }
 
-export async function requireFlareSolverrHtml(url, { includeAssets = false } = {}) {
+export async function requireFlareSolverrHtml(url, { includeAssets = false, priority = "normal" } = {}) {
   const { getFlareSolverrConfig } = await import("./flareSolverrConfig.js");
   const config = getFlareSolverrConfig();
   if (!config?.baseUrl) throw new Error("FlareSolverr non configuré");
-  return fetchHtmlViaFlareSolverr(url, { ...config, includeAssets });
+  return fetchHtmlViaFlareSolverr(url, { ...config, includeAssets, priority });
 }
 
 export async function tryFlareSolverrHtml(url) {

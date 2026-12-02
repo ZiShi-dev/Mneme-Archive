@@ -10,11 +10,14 @@ export const ANIMEDAR_LOGO_URL = "https://animedar.net/wp-content/uploads/2023/1
 export const CENELE_LOGO_URL = "https://cenele.com/wp-content/uploads/2026/08/cropped-%D9%81%D8%B6%D8%A7%D8%A1-%D8%B1%D9%88%D8%A7%D9%8A%D8%A7%D8%AA-192x192.png";
 export const KOLNOVEL_LOGO_URL = "https://kolnovel.com/wp-content/uploads/2026/07/cropped-%D8%A8%D8%AF%D9%88%D9%86-%D8%A7%D8%B3%D9%8596_20260720234820-1-192x192.png";
 export const ANIME4UP_LOGO_URL = "https://4h.b9p2m6c.shop/wp-content/uploads/2019/03/Anime4up-Icon-1.png";
-export const FRENCH_STREAM_LOGO_URL = "https://french-stream.one/apple-touch-icon.png";
+export const FRENCH_STREAM_LOGO_URL = "https://french-stream.net/apple-touch-icon.png";
 export const WIFLIX_LOGO_URL = "https://www.wiflix.tv/static/templates/wiflixnew/images/favicon.png";
 export const DILAR_LOGO_URL = "https://dilar.tube/favicon.ico";
+export const MANGA18FX_LOGO_URL = "https://manga18fx.com/images/favicon-32x32.jpg";
+export const MANGA18CLUB_LOGO_URL = "https://manga18.club/fav.png?v=1";
 export const REALM_NOVEL_LOGO_URL = "https://realmnovel.com/static/favicon-32.png";
-export const MANGAFORFREE_LOGO_URL = "https://mangaforfree.com/wp-content/uploads/2026/07/Site-Icon-mangaforfree.png";
+export const RAWDEX_LOGO_URL = "https://rawdex.net/wp-content/uploads/2024/05/logorawdex.png";
+export const AEDEXNOX_LOGO_URL = "https://aedexnox.syakaihoken-web.com/wp-content/uploads/2026/11/Logotipo-Aedex-Nox-Stories-con-emblema-rosa.png";
 
 export const sourceProfiles = {
   [LOCAL_NOVEL_SOURCE_ID]: {
@@ -53,17 +56,29 @@ export const sourceProfiles = {
     contentTypes: ["manga"],
     languages: ["ar"],
   },
-  mangaforfree: {
-    id: "mangaforfree",
-    name: "MangaForFree",
-    arabicName: "مانغا فور فري",
-    domain: "mangaforfree.com",
-    url: "https://mangaforfree.com/",
-    logo: MANGAFORFREE_LOGO_URL,
-    initials: "MF",
-    contentLabel: "مانغا ومانهوا",
+  rawdex: {
+    id: "rawdex",
+    name: "Rawdex",
+    arabicName: "راودكس",
+    domain: "rawdex.net",
+    url: "https://rawdex.net/",
+    logo: RAWDEX_LOGO_URL,
+    initials: "RX",
+    contentLabel: "مانهوا",
     contentTypes: ["manga"],
     languages: ["en"],
+  },
+  aedexnox: {
+    id: "aedexnox",
+    name: "Aedex Nox",
+    arabicName: "إيدكس نوكس",
+    domain: "aedexnox.com",
+    url: "https://aedexnox.com/",
+    logo: AEDEXNOX_LOGO_URL,
+    initials: "AX",
+    contentLabel: "مانهوا",
+    contentTypes: ["manga"],
+    languages: ["es"],
   },
   azorafly: {
     id: "azorafly",
@@ -153,8 +168,8 @@ export const sourceProfiles = {
     id: "frenchstream",
     name: "French Stream",
     arabicName: "فرنش ستريم",
-    domain: "french-stream.one",
-    url: "https://french-stream.one/films/",
+    domain: "french-stream.net",
+    url: "https://french-stream.net/films/",
     logo: FRENCH_STREAM_LOGO_URL,
     initials: "FS",
     contentLabel: "أفلام ومسلسلات فرنسية",
@@ -185,6 +200,32 @@ export const sourceProfiles = {
     contentTypes: ["manga"],
     languages: ["ar"],
   },
+  manga18fx: {
+    id: "manga18fx",
+    name: "Manga18fx",
+    arabicName: "مانغا 18 إف إكس",
+    domain: "manga18fx.com",
+    url: "https://manga18fx.com/",
+    logo: MANGA18FX_LOGO_URL,
+    initials: "18",
+    contentLabel: "مانهوا للبالغين",
+    contentTypes: ["manga"],
+    languages: ["en"],
+    adult: true,
+  },
+  manga18club: {
+    id: "manga18club",
+    name: "Manga18.club",
+    arabicName: "مانغا 18 كلوب",
+    domain: "manga18.club",
+    url: "https://manga18.club/",
+    logo: MANGA18CLUB_LOGO_URL,
+    initials: "MC",
+    contentLabel: "مانهوا للبالغين",
+    contentTypes: ["manga"],
+    languages: ["en"],
+    adult: true,
+  },
 };
 
 /** Sources retirées de l'app — données persistées nettoyées au démarrage. */
@@ -195,6 +236,7 @@ export const REMOVED_SOURCE_IDS = new Set([
   "coflix",
   "animesama",
   "manhwaread",
+  "mangaforfree",
   "mangadistrict",
   "hentaigasm",
   "hentairead",
@@ -224,6 +266,13 @@ const listedProfiles = (isChromebookApp && ALLOWED_SOURCE_IDS
   ? ALLOWED_SOURCE_IDS.map((id) => sourceProfiles[id]).filter(Boolean)
   : Object.values(sourceProfiles));
 
+export function isAdultSource(sourceIdOrProfile) {
+  const profile = typeof sourceIdOrProfile === "string"
+    ? sourceProfiles[sourceIdOrProfile]
+    : sourceIdOrProfile;
+  return profile?.adult === true;
+}
+
 export const initialSources = listedProfiles.map((profile) => ({
   id: profile.id,
   name: profile.name,
@@ -231,6 +280,7 @@ export const initialSources = listedProfiles.map((profile) => ({
   status: "متصل",
   initials: profile.initials,
   logoUrl: profile.logo,
+  ...(profile.adult ? { enabled: false } : {}),
 }));
 
 export const initialSourcePreferences = Object.fromEntries(
@@ -255,6 +305,7 @@ export const SOURCE_LANGUAGE_LABELS = {
   ja: "اليابانية",
   ko: "الكورية",
   zh: "الصينية",
+  es: "الإسبانية",
 };
 
 export function getSourceLanguageCodes(sourceIdOrProfile) {
@@ -361,8 +412,16 @@ export function resolveSourceId(item) {
   if (item?.sourceId === "coflix") return DEFAULT_SOURCE_ID;
   if (item?.source === "Dilar") return "dilar";
   if (item?.sourceId === "dilar") return "dilar";
-  if (item?.source === "MangaForFree") return "mangaforfree";
-  if (item?.sourceId === "mangaforfree") return "mangaforfree";
+  if (item?.source === "MangaForFree") return DEFAULT_SOURCE_ID;
+  if (item?.sourceId === "mangaforfree") return DEFAULT_SOURCE_ID;
+  if (item?.source === "Rawdex") return "rawdex";
+  if (item?.sourceId === "rawdex") return "rawdex";
+  if (item?.source === "Aedex Nox") return "aedexnox";
+  if (item?.sourceId === "aedexnox") return "aedexnox";
+  if (item?.source === "Manga18fx") return "manga18fx";
+  if (item?.sourceId === "manga18fx") return "manga18fx";
+  if (item?.source === "Manga18.club") return "manga18club";
+  if (item?.sourceId === "manga18club") return "manga18club";
   if (item?.source === "Arabs Hentai") return DEFAULT_SOURCE_ID;
   if (item?.sourceId === "arabshentai") return DEFAULT_SOURCE_ID;
   if (item?.source === "HentaiRead") return DEFAULT_SOURCE_ID;

@@ -113,6 +113,30 @@ test("fetchHtmlViaFlareSolverr uses the Night-Novel proxy contract", async () =>
   assert.equal(calls[0].headers.Authorization, undefined);
 });
 
+test("fetchHtmlViaFlareSolverr lets high priority requests jump the background queue", async () => {
+  const order = [];
+  let releaseFirst;
+  const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+  const fetchImpl = async (_endpoint, options) => {
+    const { url } = JSON.parse(options.body);
+    order.push(url);
+    if (url.endsWith("/busy")) await firstGate;
+    return { ok: true, async json() { return { success: true, html: `<html><body>novelsparadise ${url}</body></html>` }; } };
+  };
+  const request = (path, priority) => fetchHtmlViaFlareSolverr(`https://novelsparadise.site${path}`, {
+    baseUrl: "https://nightnovelapp.tech/api/public/flare",
+    fetchImpl,
+    priority,
+  });
+  const busy = request("/busy");
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const pending = [request("/background-1"), request("/background-2"), request("/chapter-7", "high")];
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  releaseFirst();
+  await Promise.all([busy, ...pending]);
+  assert.deepEqual(order.map((url) => new URL(url).pathname), ["/busy", "/chapter-7", "/background-1", "/background-2"]);
+});
+
 test("fetchHtmlViaFlareSolverr maps a Cloudflare 502 HTML page", async () => {
   let calls = 0;
   await assert.rejects(
@@ -209,6 +233,22 @@ test("fetchHtmlViaFlareSolverr rejects mangalik catalog HTML for a chapter URL",
     }),
     /autre site|page d'un autre site/i,
   );
+});
+
+test("fetchHtmlViaFlareSolverr accepts Manga18.club chapter HTML", async () => {
+  const html = await fetchHtmlViaFlareSolverr("https://manga18.club/manhwa/glass-route/chapter-8", {
+    baseUrl: "https://nightnovelapp.tech/api/public/flare",
+    fetchImpl: async () => ({
+      ok: true,
+      async text() {
+        return JSON.stringify({
+          success: true,
+          html: '<html><link rel="canonical" href="https://manga18.club/manhwa/glass-route/chapter-8" /><div class="chapter_boxImages"><script>var slides_p_path = ["a"];</script></div></html>',
+        });
+      },
+    }),
+  });
+  assert.match(html, /slides_p_path/);
 });
 
 test("fetchHtmlViaFlareSolverr accepts mangalik chapter HTML with image markers", async () => {

@@ -4,6 +4,7 @@ import { getItemType } from "../features/sources/contentTypes";
 import { usePersistedState } from "./usePersistedState";
 import { buildFollowItem, getFollowKey } from "../lib/updates/followKeys";
 import { normalizeFollowPreference } from "../lib/updates/followPolicy";
+import { kvGetSync } from "../lib/storage/initStorage";
 import { syncAllFollowedTitles } from "../lib/updates/updatesSync";
 import { showChapterUpdateNotifications } from "../lib/notifications/pushNotifications";
 import { getRuntimeSettings } from "../lib/settings/runtimeSettings";
@@ -129,7 +130,9 @@ export function useChapterFollow() {
 
     try {
       const result = await withTimeout(
-        syncAllFollowedTitles(preferencesRef.current, snapshotsRef.current),
+        syncAllFollowedTitles(preferencesRef.current, snapshotsRef.current, {
+          sources: kvGetSync("mangashelf:v4:sources", []),
+        }),
       );
       if (result.snapshots) setSnapshots(result.snapshots);
       if (result.events.length) {

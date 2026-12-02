@@ -9,6 +9,7 @@ import {
   normalizeFollowPreference,
   shouldAnnounceChapter,
 } from "./followPolicy";
+import { isFollowSourceActive } from "./followSourceGate.js";
 import { mapPool } from "./concurrency";
 import { t } from "../../i18n/runtime.js";
 
@@ -117,10 +118,11 @@ export async function syncFollowedTitle(item, preference, snapshot) {
   }
 }
 
-export async function syncAllFollowedTitles(preferences, snapshots) {
+export async function syncAllFollowedTitles(preferences, snapshots, { sources } = {}) {
   const entries = Object.entries(preferences || {}).filter(([, preference]) => {
     const pref = normalizeFollowPreference(preference);
     if (!pref?.enabled) return false;
+    if (!isFollowSourceActive(pref.sourceId, sources)) return false;
     return isNotifiableMediaType(getItemType(pref));
   });
 

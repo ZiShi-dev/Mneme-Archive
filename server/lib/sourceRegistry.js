@@ -1,7 +1,8 @@
 import { handleAzoraRequest } from "../sources/azorafly.js";
 import { handleGalaxyRequest } from "../sources/galaxynovels.js";
 import { handleMangalikRequest } from "../sources/mangalik.js";
-import { handleMangaforfreeRequest } from "../sources/mangaforfree.js";
+import { handleRawdexRequest } from "../sources/rawdex.js";
+import { handleAedexnoxRequest } from "../sources/aedexnox.js";
 import { handleAnimedarRequest } from "../sources/animedar.js";
 import { handleNovelsParadiseRequest } from "../sources/novelsparadise.js";
 import { handleCeneleRequest } from "../sources/cenele.js";
@@ -10,6 +11,8 @@ import { handleAnime4upRequest } from "../sources/anime4up.js";
 import { handleFrenchStreamRequest } from "../sources/frenchstream.js";
 import { handleWiflixRequest } from "../sources/wiflix.js";
 import { handleDilarRequest } from "../sources/dilar.js";
+import { handleManga18fxRequest } from "../sources/manga18fx.js";
+import { handleManga18clubRequest } from "../sources/manga18club.js";
 import { handleRealmNovelRequest } from "../sources/realmnovel.js";
 
 /** @type {Record<string, (requestUrl: URL) => Promise<unknown>>} */
@@ -26,7 +29,10 @@ export const SOURCE_HANDLERS = Object.freeze({
   galaxynovels: handleGalaxyRequest,
   azorafly: handleAzoraRequest,
   mangalik: handleMangalikRequest,
-  mangaforfree: handleMangaforfreeRequest,
+  rawdex: handleRawdexRequest,
+  aedexnox: handleAedexnoxRequest,
+  manga18fx: handleManga18fxRequest,
+  manga18club: handleManga18clubRequest,
 });
 
 export const SOURCE_ROUTE_ORDER = Object.freeze(Object.keys(SOURCE_HANDLERS));

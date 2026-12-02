@@ -115,18 +115,30 @@ test("fetchNativeHtmlWithCache reuses in-flight fetch", async () => {
   clearNativeHtmlCache();
 });
 
+test("native HTML retry skips a second Cloudflare attempt", async () => {
+  const { nativeHtmlRetryPlan } = await import("../lib/platform/mangalikNative.js");
+  const cloudflare = new Error("حماية الموقع تمنع الاتصال (Cloudflare)");
+  assert.equal(nativeHtmlRetryPlan(cloudflare, 0, 2), null);
+  assert.equal(nativeHtmlRetryPlan(new Error("cancelled"), 0, 2), null);
+  assert.equal(nativeHtmlRetryPlan(new Error("timeout"), 0, 2), 250);
+  assert.equal(nativeHtmlRetryPlan(new Error("timeout"), 1, 2), null);
+});
+
 test("isMangaLikCdnImage accepts chapter CDN hosts and rejects the apex site", async () => {
   const { isMangaLikCdnImage } = await import("../lib/platform/mangalikNative.js");
   assert.equal(isMangaLikCdnImage("https://tempsolo.mangalik.net/manga/arb5/data/x/image-01.jpg"), true);
+  assert.equal(isMangaLikCdnImage("https://ssolo.mangalik.net/manga2/arb4/data/x/01.jpg"), true);
   assert.equal(isMangaLikCdnImage("https://io.mangalik.net/wp-content/uploads/cover.jpg"), true);
   assert.equal(isMangaLikCdnImage("https://mangalik.net/manga/sample-title/12/"), false);
+  assert.equal(isMangaLikCdnImage("https://www.mangalik.net/manga/sample/"), false);
   assert.equal(isMangaLikCdnImage("https://evil.example/manga/x.jpg"), false);
 });
 
 test("webViewSources marks native catalog sources", async () => {
   const { WEBVIEW_SOURCE_IDS, FLARE_DIRECT_SOURCE_IDS, shouldDeferCatalogFilters } = await import("../lib/platform/webViewSources.js");
   assert.deepEqual(WEBVIEW_SOURCE_IDS, ["azorafly", "galaxynovels"]);
-  assert.deepEqual(FLARE_DIRECT_SOURCE_IDS, ["mangalik", "novelsparadise"]);
+  assert.deepEqual(FLARE_DIRECT_SOURCE_IDS, ["mangalik", "novelsparadise", "manga18club"]);
+  assert.equal(shouldDeferCatalogFilters("manga18club"), true);
   assert.equal(shouldDeferCatalogFilters("azorafly"), true);
   assert.equal(shouldDeferCatalogFilters("mangalik"), true);
   assert.equal(shouldDeferCatalogFilters("paradise"), false);
