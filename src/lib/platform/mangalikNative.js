@@ -11,13 +11,14 @@ export { WEBVIEW_SOURCE_IDS, usesWebViewSource, usesFlareDirectSource, shouldDef
 export { clearNativeHtmlCache, invalidateNativeHtmlCache, normalizeNativeHtmlUrl } from "./nativeHtmlCache.js";
 
 /** Hôtes HTML derrière Cloudflare. Les CDN d’images passent par le réseau du navigateur. */
-const FLARE_FIRST_HOST_RE = /(?:^|\.)(?:mangalik\.net|novelsparadise\.site|manga18\.club)$/i;
+const FLARE_FIRST_HOST_RE = /(?:^|\.)(?:mangalik\.net|novelsparadise\.site|manga18\.club|azorafly\.com)$/i;
 
-function prefersFlareFirst(url = "") {
+export function prefersFlareFirst(url = "") {
   try {
     if (isMangaLikCdnImage(url)) return false;
     const host = new URL(url).hostname;
     if (/(?:^|\.)(?:cdn|azmin)\.manga18\.club$/i.test(host)) return false;
+    if (/(?:^|\.)storage\.azorafly\.com$/i.test(host)) return false;
     return FLARE_FIRST_HOST_RE.test(host);
   } catch {
     return false;
@@ -189,7 +190,7 @@ async function createCloudflareNativeFetchers() {
         }
       }
 
-      // Galaxy Novels / Azora / etc. : WebView d’abord — ne pas saturer Flare.
+      // Galaxy Novels : WebView d’abord, Flare seulement si Cloudflare est reconnu.
       try {
         return await fetchViaWebView(url);
       } catch (webViewError) {

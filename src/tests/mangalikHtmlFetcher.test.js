@@ -134,10 +134,18 @@ test("isMangaLikCdnImage accepts chapter CDN hosts and rejects the apex site", a
   assert.equal(isMangaLikCdnImage("https://evil.example/manga/x.jpg"), false);
 });
 
+test("AzoraFly HTML uses the same FlareSolverr fallback as the other Cloudflare sources", async () => {
+  const { prefersFlareFirst } = await import("../lib/platform/mangalikNative.js");
+  assert.equal(prefersFlareFirst("https://azorafly.com/series/"), true);
+  assert.equal(prefersFlareFirst("https://www.azorafly.com/series/?page=1"), true);
+  assert.equal(prefersFlareFirst("https://storage.azorafly.com/public/upload/cover.webp"), false);
+  assert.equal(prefersFlareFirst("https://mangalik.net/manga/"), true);
+});
+
 test("webViewSources marks native catalog sources", async () => {
   const { WEBVIEW_SOURCE_IDS, FLARE_DIRECT_SOURCE_IDS, shouldDeferCatalogFilters } = await import("../lib/platform/webViewSources.js");
-  assert.deepEqual(WEBVIEW_SOURCE_IDS, ["azorafly", "galaxynovels"]);
-  assert.deepEqual(FLARE_DIRECT_SOURCE_IDS, ["mangalik", "novelsparadise", "manga18club"]);
+  assert.deepEqual(WEBVIEW_SOURCE_IDS, ["galaxynovels"]);
+  assert.deepEqual(FLARE_DIRECT_SOURCE_IDS, ["mangalik", "novelsparadise", "manga18club", "azorafly"]);
   assert.equal(shouldDeferCatalogFilters("manga18club"), true);
   assert.equal(shouldDeferCatalogFilters("azorafly"), true);
   assert.equal(shouldDeferCatalogFilters("mangalik"), true);

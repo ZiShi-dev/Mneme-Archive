@@ -3,13 +3,13 @@ export const FLARE_DIRECT_SOURCE_IDS = Object.freeze([
   "mangalik",
   "novelsparadise",
   "manga18club",
+  "azorafly",
 ]);
 
 export const FLARE_DIRECT_SOURCE_ID_SET = new Set(FLARE_DIRECT_SOURCE_IDS);
 
 /** Sources Cloudflare : WebView Android d’abord, Flare VPS en secours uniquement. */
 export const WEBVIEW_SOURCE_IDS = Object.freeze([
-  "azorafly",
   "galaxynovels",
 ]);
 
